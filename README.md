@@ -137,3 +137,11 @@ tag runs `.github/workflows/release.yml`, which does all of this and publishes t
 See [docs/PROTOCOL.md](docs/PROTOCOL.md). The protocol was documented from the Linux `hdpvr` driver;
 the code here is a separate implementation. libusb 1.0.30 is vendored in `vendor/libusb`
 (LGPL-2.1).
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
