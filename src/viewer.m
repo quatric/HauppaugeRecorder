@@ -1108,7 +1108,7 @@ static CVReturn display_link_cb(CVDisplayLinkRef link, const CVTimeStamp *now, c
 
     char status[600];
     app_status(g_app, status, sizeof(status));
-    NSString *s = [NSString stringWithUTF8String:status];
+    NSString *s = [NSString stringWithUTF8String:status] ?: @"";
     BOOL picture = st == APP_STREAMING && app_preview(g_app);
     _preview.message.stringValue = picture ? @"" : st == APP_STREAMING ? @"Preview off" : s;
     _preview.message.hidden = picture;
@@ -1142,9 +1142,9 @@ static CVReturn display_link_cb(CVDisplayLinkRef link, const CVTimeStamp *now, c
 {
     char path[1100], err[300];
     if (app_snapshot(g_app, _folder.fileSystemRepresentation, path, sizeof(path), err, sizeof(err)))
-        _savedMessage = [NSString stringWithUTF8String:err];
+        _savedMessage = [NSString stringWithUTF8String:err] ?: @"Snapshot failed";
     else
-        _savedMessage = [@"Saved " stringByAppendingString:[NSString stringWithUTF8String:path].lastPathComponent];
+        _savedMessage = [@"Saved " stringByAppendingString:([NSString stringWithUTF8String:path] ?: @"").lastPathComponent];
     _savedUntil = [NSDate dateWithTimeIntervalSinceNow:5];
 }
 

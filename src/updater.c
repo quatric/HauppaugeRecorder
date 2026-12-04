@@ -182,7 +182,11 @@ int upd_install(const upd_t *u, char *err, int errlen)
     FILE *f;
     int ok = 0;
     asset_url(u, url, sizeof url);
-    GetTempPathA(MAX_PATH, path);
+    path[0] = 0;
+    if (!GetTempPathA(MAX_PATH, path)) {
+        say(err, errlen, "Cannot find the temp folder.");
+        return 1;
+    }
     snprintf(path + strlen(path), 64, "%s-update.exe", u->app);
     h = win_open(&s, url);
     if (!h) {
@@ -221,9 +225,10 @@ int upd_install(const upd_t *u, char *err, int errlen)
         DWORD pid = GetCurrentProcessId();
         memset(&si, 0, sizeof si);
         si.cb = sizeof si;
+        tmp[0] = 0;
         GetTempPathA(MAX_PATH, tmp);
         snprintf(bat, sizeof bat, "%s%s-update.bat", tmp, u->app);
-        f = fopen(bat, "w");
+        f = tmp[0] ? fopen(bat, "w") : NULL;
         if (f) {
             fprintf(f, "@echo off\r\n:wait\r\ntasklist /FI \"PID eq %lu\" 2>nul | find \" %lu \" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
                        "start \"\" \"%s\"\r\n(goto) 2>nul & del \"%%~f0\"\r\n",
@@ -233,6 +238,9 @@ int upd_install(const upd_t *u, char *err, int errlen)
             ok = 0;
         snprintf(cmd, sizeof cmd, "cmd /c \"%s\"", bat);
         if (!ok || !CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+            remove(path);
+            if (tmp[0])
+                remove(bat);
             say(err, errlen, "Could not start the downloaded installer.");
             return 1;
         }
@@ -281,6 +289,11 @@ int upd_run(const char *cmd)
 static char *shq(char *dst, size_t n, const char *s)
 {
     size_t o = 0;
+    if (n < 3) {
+        if (n)
+            dst[0] = 0;
+        return dst;
+    }
     dst[o++] = '\'';
     for (; *s && o + 5 < n; s++) {
         if (*s == '\'') {
@@ -364,8 +377,10 @@ int upd_install(const upd_t *u, char *err, int errlen)
 #ifdef __APPLE__
     snprintf(cmd, sizeof cmd, "ditto -x -k %s %s/new && set -- %s/new/*.app && test -d \"$1\"", q1, q3, q3);
 #else
+    const char *base = strrchr(exe, '/');
+    base = base ? base + 1 : exe;
     snprintf(cmd, sizeof cmd, "mkdir %s/new && tar -xzf %s -C %s/new && set -- %s/new/*/ && test -f \"$1\"%s",
-             q3, q1, q3, q3, shq(q2, sizeof q2, strrchr(exe, '/') + 1));
+             q3, q1, q3, q3, shq(q2, sizeof q2, base));
 #endif
     if (upd_run(cmd) != 0) {
         say(err, errlen, "%s did not unpack to what was expected.", u->asset);
@@ -418,7 +433,7 @@ int upd_check(const char *app, upd_t *u)
 {
     char env[80], tag[sizeof u->tag];
     size_t i;
-    if (!safe_name(app) || strlen(app) >= sizeof u->app)
+    if (!u || !safe_name(app) || strlen(app) >= sizeof u->app)
         return 0;
     snprintf(env, sizeof env, "%s_NO_UPDATE_CHECK", app);
     for (i = 0; env[i]; i++)

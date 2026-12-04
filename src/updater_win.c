@@ -13,7 +13,10 @@ static HWND g_wnd;
 
 static void wide(const char *s, wchar_t *w, int n)
 {
-    MultiByteToWideChar(CP_ACP, 0, s, -1, w, n);
+    if (n <= 0)
+        return;
+    if (!MultiByteToWideChar(CP_ACP, 0, s, -1, w, n))
+        w[0] = 0;
 }
 
 static DWORD WINAPI worker(LPVOID unused)

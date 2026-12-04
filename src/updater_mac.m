@@ -50,9 +50,11 @@ static const char *g_app;
     char err[256] = "";
     [d getBytes:&u length:sizeof u];
     int rc = upd_install(&u, err, sizeof err);
+    NSString *es = [NSString stringWithUTF8String:err];
+    if (!es)
+        es = @"Update failed.";
     [self performSelectorOnMainThread:@selector(installed:)
-                           withObject:[NSArray arrayWithObjects:[NSNumber numberWithInt:rc],
-                                                                [NSString stringWithUTF8String:err], d, nil]
+                           withObject:[NSArray arrayWithObjects:[NSNumber numberWithInt:rc], es, d, nil]
                         waitUntilDone:NO];
     [pool release];
 }
@@ -68,8 +70,12 @@ static const char *g_app;
     [[r objectAtIndex:2] getBytes:&u length:sizeof u];
     upd_page(&u, page, sizeof page);
     if (NSRunAlertPanel(@"Update failed", @"%@\n\nOpen the download page instead?", @"Open Page", @"Cancel", nil,
-                        [r objectAtIndex:1]) == NSAlertDefaultReturn)
-        [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:[NSString stringWithUTF8String:page]]];
+                        [r objectAtIndex:1]) == NSAlertDefaultReturn) {
+        NSString *ps = [NSString stringWithUTF8String:page];
+        NSURL *url = ps ? [NSURL URLWithString:ps] : nil;
+        if (url)
+            [[NSWorkspace sharedWorkspace] openURL:url];
+    }
 }
 
 @end
