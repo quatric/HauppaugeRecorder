@@ -14,6 +14,7 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include "app_core.h"
+#include "updater.h"
 #include "hdpvr.h"
 
 /* ---- AudioComponent / AudioUnit calls, looked up at run time ----
@@ -687,6 +688,7 @@ static app_t *g_app;
     [self updatePal];
     [_window center];
     [_window makeKeyAndOrderFront:nil];
+    upd_mac_start("HauppaugeRecorder");
     [NSApp activateIgnoringOtherApps:YES];
 }
 

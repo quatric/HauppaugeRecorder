@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "updater.h"
 #include "hdpvr.h"
 
 #ifndef GL_UNSIGNED_INT_8_8_8_8_REV
@@ -584,6 +585,7 @@ static void rec_done(void *user, int ok, const char *path);
     [_window setFrameAutosaveName:@"HauppaugeRecorderWindow"];
     [_window center];
     [_window makeKeyAndOrderFront:nil];
+    upd_mac_start("HauppaugeRecorder");
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note

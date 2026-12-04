@@ -139,6 +139,10 @@ the code here is a separate implementation. libusb 1.0.30 is vendored in `vendor
 (LGPL-2.1).
 
 
+## Updates
+
+HauppaugeRecorder checks GitHub for a newer release when it starts and offers to install it (the Linux build asks with zenity or kdialog, and only shows the release page address without one). Set `HAUPPAUGERECORDER_NO_UPDATE_CHECK=1` to turn the check off.
+
 ---
 
 ## Contact

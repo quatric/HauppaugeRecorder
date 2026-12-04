@@ -4,13 +4,13 @@ PREFIX  ?= /usr/local
 # Universal 2 (Intel + Apple silicon). 10.9 is the oldest macOS current
 # toolchains can still target (libarclite is gone from the SDK, so the ARC file is
 # compiled with -fobjc-arc but linked without it; libobjc has the ARC calls since 10.7); the arm64 slice is always 11.0 or later.
-VERSION      ?= 0.4.0
+VERSION      ?= 0.0.0-dev
 ARCHS        ?= x86_64 arm64
 MACOSX_MIN   ?= 10.9
 ARCHFLAGS     = $(foreach a,$(ARCHS),-arch $(a)) -mmacosx-version-min=$(MACOSX_MIN)
 
 V        = vendor/libusb
-CFLAGS  += -O2 -Wall -Wextra -std=gnu11 -Isrc -I$(V) $(ARCHFLAGS)
+CFLAGS  += -O2 -Wall -Wextra -std=gnu11 -Isrc -DAPP_VERSION=\"$(VERSION)\" -I$(V) $(ARCHFLAGS)
 # libusb is vendored and linked statically, so nothing needs installing
 LUFLAGS  = -O2 -std=gnu11 $(ARCHFLAGS) -w
 LUSRC    = $(V)/core.c $(V)/descriptor.c $(V)/hotplug.c $(V)/io.c $(V)/strerror.c $(V)/sync.c \
@@ -46,10 +46,13 @@ $(LIBUSB): $(LUSRC) $(V)/config/macos/config.h | $(BUILD)
 $(BUILD)/%.o: src/%.c src/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
+$(BUILD)/updater_mac.o: src/updater_mac.m src/updater.h Makefile | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 $(BUILD)/hdpvr-capture: src/capture.c $(BUILD)/hdpvr.o $(LIBUSB)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
-$(BUILD)/hdpvr-capture-app: src/viewer.m $(ENGINE) $(LIBUSB)
+$(BUILD)/hdpvr-capture-app: src/viewer.m $(ENGINE) $(BUILD)/updater.o $(BUILD)/updater_mac.o $(LIBUSB)
 	$(CC) $(CFLAGS) -fobjc-arc -c src/viewer.m -o $(BUILD)/viewer.o
 	$(CC) $(CFLAGS) $(BUILD)/viewer.o $(filter-out src/viewer.m,$^) $(SYSLIBS) \
 	    -framework Cocoa -framework AVFoundation -framework QuartzCore -framework AudioUnit \

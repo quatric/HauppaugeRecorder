@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "updater.h"
 #include "hdpvr.h"
 
 enum {
@@ -1154,6 +1155,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     HACCEL accel = CreateAcceleratorTableW(acc, 4);
 
     ShowWindow(G.wnd, show);
+    upd_win_start(G.wnd, "HauppaugeRecorder");
     SetTimer(G.wnd, TIMER_FRAME, 15, NULL);
     SetTimer(G.wnd, TIMER_UI, 50, NULL);
     tick_ui();
