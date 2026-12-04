@@ -31,10 +31,10 @@ static void make_line(uint8_t *out, int n, double fs, double start_us, uint8_t b
         double v = black, x = i - t0, burst;
         if (x >= 0 && x < 7 * spb) /* run-in: 7 cycles from black to 50 IRE */
             v = black + (white - black) * 0.5 * (1 - cos(2 * M_PI * x / spb));
-        else if (x >= 8.75 * spb && x < 26.75 * spb) {
+        else if (x >= 8.75 * spb && x < 25.75 * spb) {
             /* first crossing is at 0.25 bit times; the start bit follows 8.5 bit times later */
             int bit = (int)((x - 8.75 * spb) / spb);
-            int val = bit == 0 ? 1 : (bytes[(bit - 1) / 8] >> ((bit - 1) % 8)) & 1;
+            int val = bit == 0 ? 1 : (bit <= 16 ? (bytes[(bit - 1) / 8] >> ((bit - 1) % 8)) & 1 : 0);
             v = val ? white : black;
         }
         /* colour burst before the run-in, 40 IRE peak to peak at 3.58 MHz */
@@ -57,7 +57,7 @@ static void make_line(uint8_t *out, int n, double fs, double start_us, uint8_t b
 int main(void)
 {
     static const double rates[] = { 27e6, 28636363.0, 13.5e6, 35.4e6 };
-    int r, fails = 0, total = 0, trial;
+    int r, fails = 0, trial;
     srand(12345);
     for (r = 0; r < 4; r++) {
         int ok = 0, runs = 2000;
@@ -66,7 +66,6 @@ int main(void)
             uint8_t line[2048], c1 = with_parity((uint8_t)(rand() & 0x7F)), c2 = with_parity((uint8_t)(rand() & 0x7F)), got[2];
             double start = 0.4 + frand() * 2.0, noise = frand() * 6.0, gain = 0.8 + frand() * 0.4;
             make_line(line, 1440 * fs / 27e6 > 2048 ? 2048 : (int)(1440 * fs / 27e6), fs, start, c1, c2, noise, gain);
-            total++;
             if (cc608_slice(line, 1440 * fs / 27e6 > 2048 ? 2048 : (int)(1440 * fs / 27e6), fs, got) && got[0] == c1 && got[1] == c2)
                 ok++;
         }

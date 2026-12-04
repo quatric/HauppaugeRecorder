@@ -7,14 +7,14 @@
 #include <time.h>
 #include <unistd.h>
 
-static volatile int done, done_ok;
+static int done, done_ok;
 static char done_path[1100];
 static void rec_done(void *u, int ok, const char *p)
 {
     (void)u;
     snprintf(done_path, sizeof(done_path), "%s", p);
-    done_ok = ok;
-    done = 1;
+    __atomic_store_n(&done_ok, ok, __ATOMIC_RELAXED);
+    __atomic_store_n(&done, 1, __ATOMIC_RELEASE);
 }
 
 int main(int argc, char **argv)
@@ -87,9 +87,10 @@ int main(int argc, char **argv)
     sleep(6);
     printf("recorded %.1f s, %.2f MB\n", app_record_seconds(a), app_record_bytes(a) / 1e6);
     app_record_stop(a, rec_done, NULL);
-    while (!done)
+    while (!__atomic_load_n(&done, __ATOMIC_ACQUIRE))
         usleep(10000);
-    printf("saved %s ok=%d\n", done_path, done_ok);
+    int ok = __atomic_load_n(&done_ok, __ATOMIC_RELAXED);
+    printf("saved %s ok=%d\n", done_path, ok);
     app_close(a);
-    return frames > 0 && done_ok ? 0 : 1;
+    return frames > 0 && ok ? 0 : 1;
 }

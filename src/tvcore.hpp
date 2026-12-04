@@ -171,7 +171,8 @@ static bool parse_args(int argc, char **argv, Options &o)
         else if (a == "--dir") o.dir = need("--dir");
         else if (a == "-t") { o.seconds = parse_duration(need("-t")); if (o.seconds < 0) { logf("bad time for -t"); return false; } }
         else if (a == "--at") {
-            if (sscanf(need("--at"), "%d:%d:%d", &o.start_h, &o.start_m, &o.start_s) < 2 || o.start_h > 23 || o.start_m > 59) { logf("bad time for --at"); return false; }
+            if (sscanf(need("--at"), "%d:%d:%d", &o.start_h, &o.start_m, &o.start_s) < 2 || o.start_h < 0 || o.start_h > 23 ||
+                o.start_m < 0 || o.start_m > 59 || o.start_s < 0 || o.start_s > 59) { logf("bad time for --at"); return false; }
         } else if (a == "-q") o.quality = need("-q");
         else if (a == "-b") o.mbps = atof(need("-b"));
         else if (a == "--peak") o.peak = atof(need("--peak"));
@@ -495,7 +496,8 @@ public:
     bool t0v_set = false, cc_synced = false;
     std::mutex am;
     FILE *wav = nullptr;
-    i64 a_first = -1, a_end = 0, a_bytes = 0, a_gaps = 0;
+    i64 a_first = -1, a_end = 0, a_gaps = 0;
+    std::atomic<i64> a_bytes{0};
 
     plat::Proc ff;
     std::thread t_vwrite, t_vread;
@@ -578,7 +580,14 @@ bool Session::start()
     logf("video encoder: %.2f Mbit/s %s (peak %.2f)", rate, cbr ? "constant" : "variable", pk);
     if (!plat::spawn(buf, true, true, g_quiet, ff)) { error = "cannot start ffmpeg"; return false; }
     m2v = plat::fopen_utf8(tmp_m2v, "wb");
-    if (!m2v) { error = "cannot write " + tmp_m2v; return false; }
+    if (!m2v) {
+        plat::close_in(ff);
+        plat::kill(ff);
+        plat::wait(ff, -1);
+        plat::close_out(ff);
+        error = "cannot write " + tmp_m2v;
+        return false;
+    }
     if (have_audio) { wav = plat::fopen_utf8(tmp_wav, "wb"); if (wav) wav_header(wav, af, 0); }
     t_vread = std::thread([this] { es_reader(); });
     t_vwrite = std::thread([this] { video_writer(); });
@@ -703,10 +712,10 @@ bool Session::finish()
     vdone = true;
     vcv.notify_all();
     if (t_vwrite.joinable()) t_vwrite.join();
-    if (t_vread.joinable()) t_vread.join();
     e.vbi_done = true;
     e.bcv.notify_all();
-    if (plat::wait(ff, 30000) < 0) plat::kill(ff);
+    if (t_vread.joinable()) t_vread.join();
+    if (plat::wait(ff, 30000) < 0) { plat::kill(ff); plat::wait(ff, -1); }
     plat::close_out(ff);
     if (m2v) { fclose(m2v); m2v = nullptr; }
     if (wav) {
@@ -790,7 +799,7 @@ static bool run_selftest(Engine &e, Session &s, double secs)
         i64 t = i * e.frame_dur + 50000000;
         {   /* the synthetic source waits for the encoder instead of dropping */
             std::unique_lock<std::mutex> l(s.vm);
-            s.vcv.wait(l, [&] { return s.vq.size() < 30; });
+            s.vcv.wait(l, [&] { return s.vq.size() < 30 || g_stop; });
         }
         s.push_video(t, px.data());
         for (int fld = 1; fld <= 2; fld++) {

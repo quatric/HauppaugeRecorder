@@ -428,7 +428,7 @@ void V4lBackend::video_loop()
                         : plat::now_100ns();
             const uint8_t *src = (const uint8_t *)maps[b.index].p;
             if (bytesperline == E->vw * 2) E->video(t, src, (long)b.bytesused);
-            else { /* rows are padded: hand over a tightly packed picture */
+            else if (b.bytesused >= (size_t)E->vh * bytesperline) { /* rows are padded: hand over a tightly packed picture */
                 tight.resize(E->vbytes);
                 for (int y = 0; y < E->vh; y++) memcpy(&tight[(size_t)y * E->vw * 2], src + (size_t)y * bytesperline, (size_t)E->vw * 2);
                 E->video(t, tight.data(), (long)tight.size());

@@ -104,8 +104,18 @@ inline bool spawn(const std::string &cmd, bool pipe_in, bool pipe_out, bool quie
 {
     SECURITY_ATTRIBUTES sa{ sizeof sa, 0, TRUE };
     HANDLE inR = 0, inW = 0, outR = 0, outW = 0;
-    if (pipe_in) { CreatePipe(&inR, &inW, &sa, 1 << 20); SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0); }
-    if (pipe_out) { CreatePipe(&outR, &outW, &sa, 1 << 20); SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0); }
+    if (pipe_in && (!CreatePipe(&inR, &inW, &sa, 1 << 20) || !SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0))) {
+        if (inR) CloseHandle(inR);
+        if (inW) CloseHandle(inW);
+        return false;
+    }
+    if (pipe_out && (!CreatePipe(&outR, &outW, &sa, 1 << 20) || !SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0))) {
+        if (inR) CloseHandle(inR);
+        if (inW) CloseHandle(inW);
+        if (outR) CloseHandle(outR);
+        if (outW) CloseHandle(outW);
+        return false;
+    }
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, 0);
     STARTUPINFOW si{};
     si.cb = sizeof si;
@@ -240,9 +250,17 @@ inline bool local_time(time_t t, struct tm *out) { return localtime_r(&t, out) !
 inline bool spawn(const std::string &cmd, bool pipe_in, bool pipe_out, bool quiet, Proc &p)
 {
     int in[2] = { -1, -1 }, out[2] = { -1, -1 };
-    if ((pipe_in && pipe(in)) || (pipe_out && pipe(out))) return false;
+    if ((pipe_in && pipe(in)) || (pipe_out && pipe(out))) {
+        if (in[0] >= 0) close(in[0]);
+        if (in[1] >= 0) close(in[1]);
+        return false;
+    }
     pid_t pid = fork();
-    if (pid < 0) return false;
+    if (pid < 0) {
+        if (in[0] >= 0) { close(in[0]); close(in[1]); }
+        if (out[0] >= 0) { close(out[0]); close(out[1]); }
+        return false;
+    }
     if (!pid) {
         int nul = open("/dev/null", O_RDWR);
         dup2(pipe_in ? in[0] : nul, 0);

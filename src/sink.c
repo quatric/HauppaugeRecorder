@@ -21,11 +21,15 @@ static void *writer(void *arg)
 {
     sink_t *s = arg;
     uint8_t *chunk = malloc(256 * 1024);
+    if (!chunk) {
+        __atomic_store_n(&s->failed, 1, __ATOMIC_RELEASE);
+        return NULL;
+    }
     for (;;) {
         pthread_mutex_lock(&s->lock);
         while (!s->count && !s->closing)
             pthread_cond_wait(&s->cond, &s->lock);
-        if (s->closing && (!s->drain || !s->count || s->failed)) {
+        if (s->closing && (!s->drain || !s->count || __atomic_load_n(&s->failed, __ATOMIC_RELAXED))) {
             pthread_mutex_unlock(&s->lock);
             break;
         }
@@ -37,9 +41,9 @@ static void *writer(void *arg)
         s->count -= n;
         pthread_mutex_unlock(&s->lock);
 
-        if (!s->failed) {
+        if (!__atomic_load_n(&s->failed, __ATOMIC_RELAXED)) {
             if (s->fn(s->ctx, chunk, n))
-                s->failed = 1;
+                __atomic_store_n(&s->failed, 1, __ATOMIC_RELEASE);
             else {
                 pthread_mutex_lock(&s->lock);
                 s->written += n;
@@ -67,6 +71,8 @@ sink_t *sink_start(size_t capacity, sink_write_fn fn, void *ctx)
     pthread_mutex_init(&s->lock, NULL);
     pthread_cond_init(&s->cond, NULL);
     if (pthread_create(&s->thread, NULL, writer, s)) {
+        pthread_mutex_destroy(&s->lock);
+        pthread_cond_destroy(&s->cond);
         free(s->buf);
         free(s);
         return NULL;
@@ -78,7 +84,7 @@ int sink_push(sink_t *s, const uint8_t *p, size_t n)
 {
     int r = 0;
     pthread_mutex_lock(&s->lock);
-    if (s->closing || s->failed || s->count + n > s->cap) {
+    if (s->closing || __atomic_load_n(&s->failed, __ATOMIC_ACQUIRE) || s->count + n > s->cap) {
         s->dropped += n;
         r = -1;
     } else {
@@ -127,4 +133,4 @@ uint64_t sink_dropped(sink_t *s)
     return v;
 }
 
-int sink_failed(sink_t *s) { return s->failed; }
+int sink_failed(sink_t *s) { return __atomic_load_n(&s->failed, __ATOMIC_ACQUIRE); }

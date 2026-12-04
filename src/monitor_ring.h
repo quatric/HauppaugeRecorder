@@ -42,8 +42,12 @@ static inline void monitor_ring_write(monitor_ring_t *m, const int16_t *s, int n
     }
     __atomic_store_n(&m->w, w, __ATOMIC_RELEASE);
     if (peak) {
-        if (pl > peak[0]) peak[0] = pl;
-        if (pr > peak[1]) peak[1] = pr;
+        int cur0 = __atomic_load_n(&peak[0], __ATOMIC_RELAXED);
+        while (pl > cur0 && !__atomic_compare_exchange_n(&peak[0], &cur0, pl, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            ;
+        int cur1 = __atomic_load_n(&peak[1], __ATOMIC_RELAXED);
+        while (pr > cur1 && !__atomic_compare_exchange_n(&peak[1], &cur1, pr, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            ;
     }
 }
 

@@ -394,7 +394,7 @@ int hdpvr_picture_default(hdpvr_t *dev, int i)
 
 int hdpvr_set_picture(hdpvr_t *dev, int i, int v)
 {
-    if (i < 0 || i > 4)
+    if (!dev || i < 0 || i > 4)
         return LIBUSB_ERROR_INVALID_PARAM;
     return set1(dev, pic_regs[i], (uint8_t)(v < 0 ? hdpvr_picture_default(dev, i) : clampi(v, 0, 255))) ? LIBUSB_ERROR_IO : 0;
 }
@@ -571,6 +571,7 @@ static void *event_thread(void *arg)
             int r = encoder_start(dev, 10000);
             if (r) {
                 dbg(0, "restart failed: %s", hdpvr_strerror(r));
+                dev->got_data = 0;
                 dev->last_data_ms = now_ms(); /* try again after another stall period */
                 dev->streaming = 1;
             }

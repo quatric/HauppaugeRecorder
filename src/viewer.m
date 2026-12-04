@@ -501,6 +501,10 @@ static app_t *g_app;
     [self buildWindow];
     g_app = app_start((int)[ud integerForKey:@"input"], (int)[ud integerForKey:@"audio"],
                       (int)[ud integerForKey:@"quality"], [ud boolForKey:@"pal"]);
+    if (!g_app) {
+        [NSApp terminate:nil];
+        return;
+    }
     app_set_widescreen(g_app, [ud boolForKey:@"widescreen"]);
     app_set_monitor(g_app, [ud boolForKey:@"monitor"]);
     app_set_preview(g_app, [ud boolForKey:@"preview"]);
@@ -976,7 +980,7 @@ static app_t *g_app;
 static void rec_done(void *user, int ok, const char *path)
 {
     AppDelegate *self = (__bridge AppDelegate *)user;
-    NSString *p = [NSString stringWithUTF8String:path];
+    NSString *p = (path ? [NSString stringWithUTF8String:path] : nil) ?: @"";
     dispatch_async(dispatch_get_main_queue(), ^{
         [self recordingFinished:ok path:p];
     });
@@ -1065,6 +1069,11 @@ static CVReturn display_link_cb(CVDisplayLinkRef link, const CVTimeStamp *now, c
     }
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGDataProviderRef dp = CGDataProviderCreateWithData(NULL, buf, bytes, free_frame);
+    if (!dp) {
+        free(buf);
+        CGColorSpaceRelease(cs);
+        return;
+    }
     CGImageRef img = CGImageCreate((size_t)w, (size_t)h, 8, 32, (size_t)w * 4, cs,
                                    kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst, dp, NULL,
                                    false, kCGRenderingIntentDefault);

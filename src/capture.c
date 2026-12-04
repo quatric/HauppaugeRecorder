@@ -159,6 +159,8 @@ int main(int argc, char **argv)
     if ((r = hdpvr_start(dev, 10000, on_data, NULL))) {
         fprintf(stderr, "hdpvr-capture: %s\n", hdpvr_strerror(r));
         hdpvr_close(dev);
+        if (g_out != stdout)
+            fclose(g_out);
         return 1;
     }
     hdpvr_signal_t s;

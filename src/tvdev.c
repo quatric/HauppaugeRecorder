@@ -309,6 +309,8 @@ void tv_send(tvdev_t *t, const char *fmt, ...)
     va_end(ap);
     if (!t || n <= 0)
         return;
+    if (n >= (int)sizeof(line) - 1)
+        n = (int)sizeof(line) - 1;
     line[n++] = '\n';
     pthread_mutex_lock(&t->wlock);
     DWORD w;
@@ -343,14 +345,18 @@ tvdev_t *tv_open(const tv_events_t *ev)
         return NULL;
     t->ev = *ev;
     pthread_mutex_init(&t->wlock, NULL);
-    int in[2], out[2];
+    int in[2] = { -1, -1 }, out[2] = { -1, -1 };
     if (pipe(in) || pipe(out)) {
+        if (in[0] >= 0) close(in[0]);
+        if (in[1] >= 0) close(in[1]);
         free(t);
         return NULL;
     }
     signal(SIGPIPE, SIG_IGN);
     pid_t pid = fork();
     if (pid < 0) {
+        close(in[0]); close(in[1]);
+        close(out[0]); close(out[1]);
         free(t);
         return NULL;
     }
@@ -390,6 +396,8 @@ void tv_send(tvdev_t *t, const char *fmt, ...)
     va_end(ap);
     if (!t || n <= 0)
         return;
+    if (n >= (int)sizeof(line) - 1)
+        n = (int)sizeof(line) - 1;
     line[n++] = '\n';
     pthread_mutex_lock(&t->wlock);
     ssize_t w = write(t->in, line, (size_t)n);

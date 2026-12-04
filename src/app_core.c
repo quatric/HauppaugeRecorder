@@ -653,11 +653,12 @@ static int device_gone(int r)
 
 static void close_device(app_t *a)
 {
-    hdpvr_close(a->dev);
     pthread_mutex_lock(&a->lock);
+    hdpvr_t *dev = a->dev;
     a->dev = NULL;
     a->sig_w = a->sig_h = a->sig_fps = 0;
     pthread_mutex_unlock(&a->lock);
+    hdpvr_close(dev);
 }
 
 static void open_failed(app_t *a, int r)
@@ -695,7 +696,7 @@ static void replay(app_t *a, const char *path)
     a->sig_w = 720, a->sig_h = 480, a->sig_fps = 60;
     pthread_mutex_unlock(&a->lock);
     set_state(a, APP_STREAMING, "Replay of %s", path);
-    while (!a->quit) {
+    while (!__atomic_load_n(&a->quit, __ATOMIC_ACQUIRE)) {
         size_t n = fread(buf, 1, sizeof(buf), f);
         if (!n) {
             rewind(f);
@@ -726,7 +727,7 @@ static void *worker(void *arg)
         return NULL;
     }
     set_state(a, APP_SEARCHING, "Looking for the HD PVR...");
-    while (!a->quit) {
+    while (!__atomic_load_n(&a->quit, __ATOMIC_ACQUIRE)) {
         if (!a->dev) {
             hdpvr_t *dev = NULL;
             int r = hdpvr_open(&dev);
@@ -880,15 +881,28 @@ app_t *app_start(int video_input, int audio_input, int quality, int pal)
     a->fh = 720;
     a->hd = 1;
     a->rgb = calloc((size_t)a->fw * a->fh, 4);
-    for (int i = 0; i < FRAME_QUEUE; i++)
+    int alloc_ok = a->rgb != NULL;
+    for (int i = 0; i < FRAME_QUEUE; i++) {
         a->q[i] = calloc((size_t)a->fw * a->fh, 4);
+        alloc_ok &= a->q[i] != NULL;
+    }
     a->period_us = 1001000 / 30;
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
     a->out = sa_output_start(AUDIO_RATE, output_cb, a);
     if (!a->out)
         snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
 #endif
-    if (pthread_create(&a->worker, NULL, worker, a)) {
+    if (!alloc_ok || pthread_create(&a->worker, NULL, worker, a)) {
+#if !defined(__APPLE__) || defined(LEGACY_MAC)
+        sa_output_stop(a->out);
+#endif
+        free(a->rgb);
+        for (int i = 0; i < FRAME_QUEUE; i++)
+            free(a->q[i]);
+        pthread_mutex_destroy(&a->lock);
+        pthread_cond_destroy(&a->cv);
+        pthread_mutex_destroy(&a->data_lock);
+        pthread_mutex_destroy(&a->frame_lock);
         free(a);
         return NULL;
     }
@@ -916,7 +930,7 @@ void app_close(app_t *a)
         fclose(f);
     }
     pthread_mutex_lock(&a->lock);
-    a->quit = 1;
+    __atomic_store_n(&a->quit, 1, __ATOMIC_RELEASE);
     pthread_cond_broadcast(&a->cv);
     pthread_mutex_unlock(&a->lock);
     pthread_join(a->worker, NULL);
@@ -926,6 +940,10 @@ void app_close(app_t *a)
     free(a->rgb);
     for (int i = 0; i < FRAME_QUEUE; i++)
         free(a->q[i]);
+    pthread_mutex_destroy(&a->lock);
+    pthread_cond_destroy(&a->cv);
+    pthread_mutex_destroy(&a->data_lock);
+    pthread_mutex_destroy(&a->frame_lock);
     free(a);
 }
 
@@ -1018,8 +1036,12 @@ double app_aspect(app_t *a)
     pthread_mutex_lock(&a->frame_lock);
     int hd = a->hd;
     pthread_mutex_unlock(&a->frame_lock);
-    if (a->tv)
-        return a->widescreen || a->tv_wide ? 16.0 / 9 : 4.0 / 3;
+    if (a->tv) {
+        pthread_mutex_lock(&a->lock);
+        int tw = a->tv_wide;
+        pthread_mutex_unlock(&a->lock);
+        return a->widescreen || tw ? 16.0 / 9 : 4.0 / 3;
+    }
     return hd || a->widescreen ? 16.0 / 9 : 4.0 / 3;
 }
 
@@ -1395,7 +1417,7 @@ void app_record_stop(app_t *a, app_done_cb done, void *user)
         int ok = sink_stop(rec, 1) == 0;
         ok &= fclose(f) == 0;
         if (done)
-            done(user, ok, "");
+            done(user, ok, a->rec_path);
         return;
     }
     j->rec = rec;
@@ -1582,7 +1604,7 @@ static void tv_on_state(void *u, int st, const char *msg, int w, int h, int fps_
 static void tv_on_frame(void *u, const uint8_t *bgrx, int w, int h)
 {
     app_t *a = u;
-    if (!a->preview || w > 1280 || h > 720)
+    if (!a->preview || w <= 0 || h <= 0 || w > 1280 || h > 720)
         return;
     pthread_mutex_lock(&a->frame_lock);
     a->fw = w, a->fh = h, a->hd = 0;
@@ -1599,8 +1621,9 @@ static void tv_on_levels(void *u, float l, float r)
         int p = (int)(32768.0 * pow(10.0, db[c] / 20.0));
         if (p > 32767)
             p = 32767;
-        if (p > a->peak[c])
-            a->peak[c] = p;
+        int cur = __atomic_load_n(&a->peak[c], __ATOMIC_RELAXED);
+        while (p > cur && !__atomic_compare_exchange_n(&a->peak[c], &cur, p, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
+            ;
     }
 }
 
@@ -1676,6 +1699,14 @@ app_t *app_start_tv(void)
     a->fh = 480;
     a->hd = 0;
     a->rgb = calloc((size_t)1280 * 720, 4); /* big enough for any picture the helper sends */
+    if (!a->rgb) {
+        pthread_mutex_destroy(&a->lock);
+        pthread_cond_destroy(&a->cv);
+        pthread_mutex_destroy(&a->data_lock);
+        pthread_mutex_destroy(&a->frame_lock);
+        free(a);
+        return NULL;
+    }
     a->state = APP_SEARCHING;
     snprintf(a->status, sizeof(a->status), "Looking for the tuner...");
 #if !defined(__APPLE__) || defined(LEGACY_MAC)

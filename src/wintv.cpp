@@ -309,14 +309,17 @@ bool DsBackend::open(Engine &e)
     if (!route(e)) return false;
     if (!tune(e)) return false;
     {
-        AM_MEDIA_TYPE mt;
-        if (SUCCEEDED(gv.sg->GetConnectedMediaType(&mt)) && mt.formattype == FORMAT_VideoInfo) {
-            VIDEOINFOHEADER *vi = (VIDEOINFOHEADER *)mt.pbFormat;
-            e.vw = vi->bmiHeader.biWidth;
-            e.vh = abs(vi->bmiHeader.biHeight);
-            e.vbytes = vi->bmiHeader.biSizeImage ? vi->bmiHeader.biSizeImage : (size_t)e.vw * e.vh * 2;
-            logf("video: %dx%d, %zu bytes/frame", e.vw, e.vh, e.vbytes);
-            CoTaskMemFree(mt.pbFormat);
+        AM_MEDIA_TYPE mt{};
+        if (SUCCEEDED(gv.sg->GetConnectedMediaType(&mt))) {
+            if (mt.formattype == FORMAT_VideoInfo && mt.cbFormat >= sizeof(VIDEOINFOHEADER)) {
+                VIDEOINFOHEADER *vi = (VIDEOINFOHEADER *)mt.pbFormat;
+                e.vw = vi->bmiHeader.biWidth;
+                e.vh = abs(vi->bmiHeader.biHeight);
+                e.vbytes = vi->bmiHeader.biSizeImage ? vi->bmiHeader.biSizeImage : (size_t)e.vw * e.vh * 2;
+                logf("video: %dx%d, %zu bytes/frame", e.vw, e.vh, e.vbytes);
+            }
+            if (mt.pbFormat) CoTaskMemFree(mt.pbFormat);
+            if (mt.pUnk) mt.pUnk->Release();
         }
     }
 
@@ -331,15 +334,18 @@ bool DsBackend::open(Engine &e)
                 HRESULT h1 = graph->ConnectDirect(pv, gin, nullptr);
                 if (SUCCEEDED(h1) && gout && nin) graph->ConnectDirect(gout, nin, nullptr);
                 if (SUCCEEDED(h1)) {
-                    AM_MEDIA_TYPE mt;
-                    if (SUCCEEDED(gb.sg->GetConnectedMediaType(&mt)) && mt.cbFormat >= sizeof(KS_VBIINFOHEADER_)) {
-                        memcpy(&vbih, mt.pbFormat, sizeof vbih);
-                        e.have_vbi = true;
-                        e.vbi_fs = vbih.SamplingFrequency ? vbih.SamplingFrequency : 27e6;
-                        logf("vbi: lines %lu-%lu, %lu samples/line at %.3f MHz, buffer %lu bytes (stride %lu)", vbih.StartLine,
-                             vbih.EndLine, vbih.SamplesPerLine, e.vbi_fs / 1e6, vbih.BufferSize, vbih.StrideInBytes);
+                    AM_MEDIA_TYPE mt{};
+                    if (SUCCEEDED(gb.sg->GetConnectedMediaType(&mt))) {
+                        if (mt.cbFormat >= sizeof(KS_VBIINFOHEADER_)) {
+                            memcpy(&vbih, mt.pbFormat, sizeof vbih);
+                            e.have_vbi = true;
+                            e.vbi_fs = vbih.SamplingFrequency ? vbih.SamplingFrequency : 27e6;
+                            logf("vbi: lines %lu-%lu, %lu samples/line at %.3f MHz, buffer %lu bytes (stride %lu)", vbih.StartLine,
+                                 vbih.EndLine, vbih.SamplesPerLine, e.vbi_fs / 1e6, vbih.BufferSize, vbih.StrideInBytes);
+                        }
+                        if (mt.pbFormat) CoTaskMemFree(mt.pbFormat);
+                        if (mt.pUnk) mt.pUnk->Release();
                     }
-                    if (mt.pbFormat) CoTaskMemFree(mt.pbFormat);
                 } else logf("warning: could not connect the VBI pin (0x%08lx); no captions", h1);
             }
         } else logf("warning: this driver has no VBI pin; no captions");
@@ -415,14 +421,17 @@ bool DsBackend::open(Engine &e)
             }
             if (make_grabber(graph, ga, MEDIATYPE_Audio, MEDIASUBTYPE_PCM, &cba) &&
                 SUCCEEDED(cgb->RenderStream(&PIN_CATEGORY_CAPTURE, &MEDIATYPE_Audio, acap, ga.filter, ga.null_r))) {
-                AM_MEDIA_TYPE mt;
-                if (SUCCEEDED(ga.sg->GetConnectedMediaType(&mt)) && mt.formattype == FORMAT_WaveFormatEx) {
-                    WAVEFORMATEX *w = (WAVEFORMATEX *)mt.pbFormat;
-                    e.audio.rate = (int)w->nSamplesPerSec; e.audio.channels = w->nChannels; e.audio.bits = w->wBitsPerSample;
-                    e.have_audio = true;
-                    logf("audio: %d Hz, %d ch, %d bit", e.audio.rate, e.audio.channels, e.audio.bits);
+                AM_MEDIA_TYPE mt{};
+                if (SUCCEEDED(ga.sg->GetConnectedMediaType(&mt))) {
+                    if (mt.formattype == FORMAT_WaveFormatEx && mt.cbFormat >= sizeof(WAVEFORMATEX)) {
+                        WAVEFORMATEX *w = (WAVEFORMATEX *)mt.pbFormat;
+                        e.audio.rate = (int)w->nSamplesPerSec; e.audio.channels = w->nChannels; e.audio.bits = w->wBitsPerSample;
+                        e.have_audio = true;
+                        logf("audio: %d Hz, %d ch, %d bit", e.audio.rate, e.audio.channels, e.audio.bits);
+                    }
+                    if (mt.pbFormat) CoTaskMemFree(mt.pbFormat);
+                    if (mt.pUnk) mt.pUnk->Release();
                 }
-                if (mt.pbFormat) CoTaskMemFree(mt.pbFormat);
             } else logf("warning: could not connect the audio device");
         }
     } else logf("warning: no audio device with '%s' in its name; recording without sound", o.audio_device.c_str());

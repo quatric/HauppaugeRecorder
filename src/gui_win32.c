@@ -511,6 +511,8 @@ static void set_recording_ui(int recording)
 static void rec_done(void *user, int ok, const char *path)
 {
     (void)user;
+    if (!path)
+        path = "";
     size_t n = strlen(path) + 1;
     char *copy = malloc(n);
     if (copy)
@@ -701,9 +703,10 @@ static void source_changed(void)
 {
     if (G.tv) {
         int q = sel(G.quality);
+        int tvsrc = sel(G.tvsrc);
         app_set_setting_int("tv_quality", q);
-        app_set_setting_int("tv_source", sel(G.tvsrc));
-        app_tv_command(G.app, "source %s", tv_source_ids[sel(G.tvsrc) < 0 ? 0 : sel(G.tvsrc)]);
+        app_set_setting_int("tv_source", tvsrc);
+        app_tv_command(G.app, "source %s", tv_source_ids[tvsrc < 0 || tvsrc > 2 ? 0 : tvsrc]);
         app_set_setting_int("tv_pal", checked(G.pal));
         app_set_setting_int("tv_cable", checked(G.cable));
         app_tv_command(G.app, "quality %s", tv_quality_ids[q < 0 || q > 3 ? 2 : q]);
@@ -822,18 +825,21 @@ static void tick_ui(void)
 
     int w, h, fps;
     char title[200];
-    if (app_signal(G.app, &w, &h, &fps))
-        snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 %s %d\xc3\x97%d",
-                 G.tv ? "WinTV" : app_video_names[sel(G.input)], w, h);
-    if (G.tv && app_signal(G.app, &w, &h, &fps))
-        {
-        if (sel(G.tvsrc) > 0)
-            snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV %s, %d\xc3\x97%d", tv_source_names[sel(G.tvsrc)], w, h);
-        else
-            snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV channel %d, %d\xc3\x97%d", edit_int(G.channel, 0), w, h);
-    }
-    else
+    if (app_signal(G.app, &w, &h, &fps)) {
+        if (G.tv) {
+            int tvsrc = sel(G.tvsrc);
+            if (tvsrc > 0 && tvsrc <= 2)
+                snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV %s, %d\xc3\x97%d", tv_source_names[tvsrc], w, h);
+            else
+                snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV channel %d, %d\xc3\x97%d", edit_int(G.channel, 0), w, h);
+        } else {
+            int inp = sel(G.input);
+            snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 %s %d\xc3\x97%d",
+                     app_video_names[inp < 0 || inp > 2 ? 0 : inp], w, h);
+        }
+    } else {
         snprintf(title, sizeof(title), APP_NAME);
+    }
     set_text(G.wnd, title);
 
     static app_state_t last = (app_state_t)-1;
