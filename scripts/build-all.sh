@@ -73,7 +73,7 @@ $V/os/threads_posix.c $V/os/linux_usbfs.c $V/os/linux_netlink.c"
   *) echo "unsupported target $t" >&2; exit 1 ;;
   esac
   echo "== $name ($CC)"
-  $CC $COMMON $FL $LU src/hdpvr.c src/capture.c $RES $LIBS -o "$OUT/$name/hdpvr-capture$ext"
+  $CC $COMMON $FL $LU src/hdpvr.c src/capture.c src/decoder.c src/sink.c $RES $LIBS -o "$OUT/$name/hdpvr-capture$ext"
   if [ $os = linux ] && [ -f src/tv_linux.cpp ]; then
     # the V4L2 helper for analog TV tuners (Hauppauge WinTV HVR-950Q): HauppaugeRecorder's "WinTV tuner" device on Linux
     $ZIG c++ -target $t -O2 -std=c++17 -Wall -Wextra -Wno-unused-parameter -Isrc src/tv_linux.cpp -lpthread -ldl \

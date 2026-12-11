@@ -49,7 +49,7 @@ $(BUILD)/%.o: src/%.c src/*.h | $(BUILD)
 $(BUILD)/updater_mac.o: src/updater_mac.m src/updater.h Makefile | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/hdpvr-capture: src/capture.c $(BUILD)/hdpvr.o $(LIBUSB)
+$(BUILD)/hdpvr-capture: src/capture.c src/decoder.c src/sink.c $(BUILD)/hdpvr.o $(LIBUSB)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
 $(BUILD)/hdpvr-capture-app: src/viewer.m $(ENGINE) $(BUILD)/updater.o $(BUILD)/updater_mac.o $(LIBUSB)

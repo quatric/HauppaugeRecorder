@@ -1392,29 +1392,6 @@ typedef struct {
     char path[1024];
 } stop_job_t;
 
-static void noop_out(const uint8_t *d, size_t n, void *u) { (void)d, (void)n, (void)u; }
-
-/* The setting "x264_copy": after a recording, ffmpeg makes a smaller x264 .mp4 next to the .ts (it cannot add
- * detail the box's encoder left out, only shrink the file). HDPVR_X264_PRESET overrides the preset. */
-static void make_x264_copy(const char *ts)
-{
-    char mp4[1100], err[256];
-    snprintf(mp4, sizeof(mp4), "%s", ts);
-    char *dot = strrchr(mp4, '.');
-    snprintf(dot ? dot : mp4 + strlen(mp4), 8, ".mp4");
-    const char *preset = getenv("HDPVR_X264_PRESET");
-    const char *args[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-i", ts, "-map", "0:v:0", "-map", "0:a:0?",
-                           "-vf", "yadif=mode=send_frame:parity=auto:deint=interlaced",
-                           "-c:v", "libx264", "-preset", preset && *preset ? preset : "medium", "-crf", "18",
-                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-y", mp4,
-                           NULL };
-    decoder_t *d = dec_start(args, 0, noop_out, NULL, err, (int)sizeof(err));
-    if (d)
-        dec_finish(d);
-    else
-        fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
-}
-
 static void *stop_thread(void *arg)
 {
     stop_job_t *j = arg;
@@ -1426,8 +1403,11 @@ static void *stop_thread(void *arg)
                 (unsigned long long)dropped);
     if (j->done)
         j->done(j->user, ok, j->path);
-    if (ok && app_setting_int("x264_copy", 0))
-        make_x264_copy(j->path);
+    if (ok && app_setting_int("x264_copy", 0)) {
+        char err[256];
+        if (dec_x264_copy(j->path, err, (int)sizeof(err)))
+            fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
+    }
     free(j);
     return NULL;
 }

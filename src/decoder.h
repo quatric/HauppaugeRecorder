@@ -22,6 +22,9 @@ void dec_feed(decoder_t *d, const uint8_t *data, size_t len);
 void dec_stop(decoder_t *d);
 /* For an ffmpeg that reads and writes files itself: waits until it exits on its own, then frees d. */
 void dec_finish(decoder_t *d);
+/* Makes a smaller x264 .mp4 next to the .ts recording (same name), waiting until it is done. HDPVR_X264_PRESET
+ * overrides the preset. It cannot add detail the box's encoder left out. Returns 0, or -1 with err filled in. */
+int dec_x264_copy(const char *ts, char *err, int errlen);
 
 /* HDPVR_FFMPEG, then next to this program, then PATH. NULL if none. */
 const char *dec_find_ffmpeg(void);
