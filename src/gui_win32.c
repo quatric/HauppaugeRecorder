@@ -29,7 +29,7 @@
 #include "hdpvr.h"
 
 enum {
-    ID_INPUT = 100, ID_PAL, ID_AUDIO, ID_WIDE, ID_PREVIEW, ID_QUALITY, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_VOLUME, ID_TIME, ID_STATUS,
+    ID_INPUT = 100, ID_PAL, ID_AUDIO, ID_WIDE, ID_PREVIEW, ID_X264, ID_QUALITY, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_VOLUME, ID_TIME, ID_STATUS,
     ID_METER_L, ID_METER_R, ID_LBL_INPUT, ID_LBL_AUDIO, ID_LBL_QUALITY, ID_LBL_SAVE, ID_LBL_L, ID_LBL_R, ID_LBL_STOP, ID_STOPAFTER, ID_DEVICE, ID_TVSRC, ID_CHANNEL, ID_CABLE, ID_BITRATE, ID_LBL_CHAN, ID_LBL_MBPS,
     IDM_RECORD = 200, IDM_SNAPSHOT, IDM_RCLICK_SNAP, IDM_CHOOSE_FOLDER, IDM_OPEN_FOLDER, IDM_EXIT, IDM_FULLSCREEN, IDM_ESCAPE, IDM_PICTURE,
     TIMER_FRAME = 1, TIMER_UI = 2, TIMER_TV = 3,
@@ -40,7 +40,7 @@ enum {
 static struct {
     HINSTANCE inst;
     HWND wnd, preview;
-    HWND input, pal, audio, wide, previewchk, quality, folder_btn, record, monitor, volume, time, status, meter[2];
+    HWND input, pal, audio, wide, previewchk, x264chk, quality, folder_btn, record, monitor, volume, time, status, meter[2];
     HWND labels[NLABELS];
     HWND stopafter, device, tvsrc, channel, cable, bitrate;
     int tv;              /* 1: the WinTV tuner is the device, 0: the HD PVR */
@@ -238,7 +238,7 @@ static void layout(void)
         { G.device, 96, 0, 200, 10 },
         { G.labels[0], 36, 3, 20, 4 },  { G.input, 90, 0, 200, 4 },    { G.pal, 44, 2, 20, 10 },
         { G.labels[1], 38, 3, 20, 4 },  { G.audio, 78, 0, 200, 4 },    { G.wide, 90, 2, 20, 4 },
-        { G.previewchk, 70, 2, 20, 10 },
+        { G.previewchk, 70, 2, 20, 10 },  { G.x264chk, 84, 2, 20, 10 },
         { G.labels[2], 46, 3, 20, 4 },  { G.quality, 136, 0, 200, 10 }, { G.labels[3], 50, 3, 20, 4 },
         { G.folder_btn, 180, -1, 26, 6 },
     }, tv_row[] = {
@@ -325,6 +325,7 @@ static void build_controls(void)
     G.audio = make_combo(ID_AUDIO, app_audio_names, 3);
     G.wide = make(L"BUTTON", L"Widescreen", BS_AUTOCHECKBOX | WS_TABSTOP, ID_WIDE);
     G.previewchk = make(L"BUTTON", L"Preview", BS_AUTOCHECKBOX | WS_TABSTOP, ID_PREVIEW);
+    G.x264chk = make(L"BUTTON", L"x264 copy", BS_AUTOCHECKBOX | WS_TABSTOP, ID_X264); /* HD PVR only */
     G.labels[2] = make(L"STATIC", L"Quality", 0, ID_LBL_QUALITY);
     G.quality = make_combo(ID_QUALITY, app_quality_names, APP_QUALITIES);
     G.labels[3] = make(L"STATIC", L"Save to", 0, ID_LBL_SAVE);
@@ -566,7 +567,7 @@ static const char *const tv_quality_ids[4] = { "low", "medium", "high", "best" }
 static void apply_mode_ui(void)
 {
     int tv = G.tv, have_dev = app_tv_available();
-    HWND hd_only[] = { G.input, G.audio, G.labels[0], G.labels[1] };
+    HWND hd_only[] = { G.input, G.audio, G.labels[0], G.labels[1], G.x264chk };
     HWND tv_only[] = { G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7], G.labels[8] };
     for (size_t i = 0; i < sizeof(hd_only) / sizeof(hd_only[0]); i++)
         ShowWindow(hd_only[i], tv ? SW_HIDE : SW_SHOW);
@@ -819,7 +820,7 @@ static void source_changed(void)
 /* after full screen: hide again what the current device does not use */
 static void apply_mode_ui_visibility(void)
 {
-    HWND hd_only[] = { G.input, G.audio, G.labels[0], G.labels[1] };
+    HWND hd_only[] = { G.input, G.audio, G.labels[0], G.labels[1], G.x264chk };
     HWND tv_only[] = { G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7], G.labels[8] };
     for (size_t i = 0; i < sizeof(hd_only) / sizeof(hd_only[0]); i++)
         ShowWindow(hd_only[i], G.tv ? SW_HIDE : SW_SHOW);
@@ -831,7 +832,7 @@ static void apply_mode_ui_visibility(void)
 static void toggle_fullscreen(void)
 {
     DWORD style = (DWORD)GetWindowLongW(G.wnd, GWL_STYLE);
-    HWND bar[] = { G.input, G.pal, G.audio, G.wide, G.previewchk, G.quality, G.folder_btn, G.record, G.monitor, G.volume, G.time,
+    HWND bar[] = { G.input, G.pal, G.audio, G.wide, G.previewchk, G.x264chk, G.quality, G.folder_btn, G.record, G.monitor, G.volume, G.time,
                    G.status, G.meter[0], G.meter[1], G.labels[0], G.labels[1], G.labels[2], G.labels[3],
                    G.labels[4], G.labels[5], G.labels[6], G.stopafter, G.device, G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7],
                    G.labels[8] };
@@ -1067,6 +1068,9 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     stop_after_set(app_setting_int("stop_after_min", 0), 1);
             }
             return 0;
+        case ID_X264: /* after a recording, also make a smaller x264 .mp4 (HD PVR recordings) */
+            app_set_setting_int("x264_copy", checked(G.x264chk));
+            return 0;
         case ID_PREVIEW: {
             int on = checked(G.previewchk);
             app_set_preview(G.app, on);
@@ -1238,6 +1242,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     SendMessageW(G.audio, CB_SETCURSEL, audio, 0);
     int preview = app_setting_int("preview", 1);
     SendMessageW(G.previewchk, BM_SETCHECK, preview ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(G.x264chk, BM_SETCHECK, app_setting_int("x264_copy", 0) ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(G.monitor, BM_SETCHECK, monitor ? BST_CHECKED : BST_UNCHECKED, 0);
 
     {
