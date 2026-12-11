@@ -60,13 +60,13 @@ $V/os/threads_windows.c $V/os/windows_common.c $V/os/windows_usbdk.c $V/os/windo
     fi
     ;;
   *linux*)
-    os=linux; ext=; RES=; GUI=
+    os=linux; ext=; RES=; GUI="src/gui_x11.c src/updater.c"
     LU="$V/core.c $V/descriptor.c $V/hotplug.c $V/io.c $V/strerror.c $V/sync.c $V/os/events_posix.c \
 $V/os/threads_posix.c $V/os/linux_usbfs.c $V/os/linux_netlink.c"
     FL="-I$V/config/linux"
     OSSRC="src/audio_alsa.c"
     LIBS="-lpthread -lm -ldl"
-    GUILIBS=
+    GUILIBS="-lpthread -lm -ldl"
     # one static musl ffmpeg per CPU serves the glibc and musl builds alike
     case $t in x86_64-*) ff=x86_64-linux ;; x86-*) ff=x86-linux ;; aarch64-*) ff=aarch64-linux ;; arm-*) ff=arm-linux ;; esac
     ;;
