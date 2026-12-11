@@ -119,6 +119,7 @@ struct app {
     monitor_ring_t ring;
     volatile int peak[2];
     volatile int monitor;
+    volatile int volume; /* monitor level, 0..100 */
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
     sa_output_t *out;
 #endif
@@ -874,6 +875,7 @@ app_t *app_start(int video_input, int audio_input, int quality, int pal)
     a->src.quality = clampi(quality, 0, APP_QUALITIES - 1);
     a->src.pal = pal != 0;
     a->monitor = 1;
+    a->volume = app_setting_int("volume", 100);
     a->preview = 1;
     a->ring.frames = a->ring_frames;
     a->ring.size = RING_FRAMES;
@@ -1100,6 +1102,14 @@ void app_peaks(app_t *a, double db[2])
     }
 }
 
+void app_set_volume(app_t *a, int pct)
+{
+    a->volume = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+    app_set_setting_int("volume", a->volume);
+}
+
+int app_volume(app_t *a) { return a->volume; }
+
 void app_set_monitor(app_t *a, int on)
 {
     a->monitor = on;
@@ -1117,7 +1127,7 @@ static int render(app_t *a, int16_t *out, float *L, float *R, int frames)
         if (c > target)
             target = c;
     }
-    return monitor_ring_read(&a->ring, target, out, L, R, frames, a->monitor ? 1.0f : 0.0f);
+    return monitor_ring_read(&a->ring, target, out, L, R, frames, a->monitor ? a->volume / 100.0f : 0.0f);
 }
 
 int app_audio_render(app_t *a, int16_t *out, int frames) { return render(a, out, NULL, NULL, frames); }
@@ -1692,6 +1702,7 @@ app_t *app_start_tv(void)
     pthread_mutex_init(&a->data_lock, NULL);
     pthread_mutex_init(&a->frame_lock, NULL);
     a->monitor = 1;
+    a->volume = app_setting_int("volume", 100);
     a->preview = 1;
     a->ring.frames = a->ring_frames;
     a->ring.size = RING_FRAMES;

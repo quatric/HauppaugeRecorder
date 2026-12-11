@@ -29,7 +29,7 @@
 #include "hdpvr.h"
 
 enum {
-    ID_INPUT = 100, ID_PAL, ID_AUDIO, ID_WIDE, ID_PREVIEW, ID_QUALITY, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_TIME, ID_STATUS,
+    ID_INPUT = 100, ID_PAL, ID_AUDIO, ID_WIDE, ID_PREVIEW, ID_QUALITY, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_VOLUME, ID_TIME, ID_STATUS,
     ID_METER_L, ID_METER_R, ID_LBL_INPUT, ID_LBL_AUDIO, ID_LBL_QUALITY, ID_LBL_SAVE, ID_LBL_L, ID_LBL_R, ID_LBL_STOP, ID_STOPAFTER, ID_DEVICE, ID_TVSRC, ID_CHANNEL, ID_CABLE, ID_BITRATE, ID_LBL_CHAN, ID_LBL_MBPS,
     IDM_RECORD = 200, IDM_SNAPSHOT, IDM_RCLICK_SNAP, IDM_CHOOSE_FOLDER, IDM_OPEN_FOLDER, IDM_EXIT, IDM_FULLSCREEN, IDM_ESCAPE, IDM_PICTURE,
     TIMER_FRAME = 1, TIMER_UI = 2, TIMER_TV = 3,
@@ -40,7 +40,7 @@ enum {
 static struct {
     HINSTANCE inst;
     HWND wnd, preview;
-    HWND input, pal, audio, wide, previewchk, quality, folder_btn, record, monitor, time, status, meter[2];
+    HWND input, pal, audio, wide, previewchk, quality, folder_btn, record, monitor, volume, time, status, meter[2];
     HWND labels[NLABELS];
     HWND stopafter, device, tvsrc, channel, cable, bitrate;
     int tv;              /* 1: the WinTV tuner is the device, 0: the HD PVR */
@@ -273,7 +273,9 @@ static void layout(void)
     MoveWindow(G.meter[1], x + S(14), y2 + S(18), S(100), S(8), TRUE);
     x += S(14 + 100 + 16);
     MoveWindow(G.monitor, x, y2 + S(4), S(100), lh, TRUE);
-    x += S(100 + 12);
+    x += S(100 + 4);
+    MoveWindow(G.volume, x, y2 + S(2), S(90), S(24), TRUE);
+    x += S(90 + 12);
     MoveWindow(G.labels[6], x, y2 + S(6), S(62), lh, TRUE);
     x += S(62 + 4);
     MoveWindow(G.stopafter, x, y2 + S(2), S(116), S(200), TRUE);
@@ -343,6 +345,9 @@ static void build_controls(void)
     }
     G.meter[1] = make(L"STATIC", L"", SS_OWNERDRAW, ID_METER_R);
     G.monitor = make(L"BUTTON", L"Play audio", BS_AUTOCHECKBOX | WS_TABSTOP, ID_MONITOR);
+    G.volume = make(TRACKBAR_CLASSW, L"", TBS_NOTICKS | WS_TABSTOP, ID_VOLUME);
+    SendMessageW(G.volume, TBM_SETRANGE, TRUE, MAKELPARAM(0, 100));
+    SendMessageW(G.volume, TBM_SETPAGESIZE, 0, 10);
     G.status = make(L"STATIC", L"", SS_ENDELLIPSIS | SS_NOPREFIX, ID_STATUS);
 }
 
@@ -657,6 +662,7 @@ static void start_engine(int tv, int input, int audio, int quality, int pal)
     app_set_widescreen(G.app, wide);
     app_set_preview(G.app, preview);
     app_set_monitor(G.app, monitor);
+    SendMessageW(G.volume, TBM_SETPOS, TRUE, app_volume(G.app));
     if (G.tv)
         tv_configure();
     app_set_stop_after_minutes(G.app, app_setting_int("stop_after_min", 0));
@@ -738,7 +744,7 @@ static void apply_mode_ui_visibility(void)
 static void toggle_fullscreen(void)
 {
     DWORD style = (DWORD)GetWindowLongW(G.wnd, GWL_STYLE);
-    HWND bar[] = { G.input, G.pal, G.audio, G.wide, G.previewchk, G.quality, G.folder_btn, G.record, G.monitor, G.time,
+    HWND bar[] = { G.input, G.pal, G.audio, G.wide, G.previewchk, G.quality, G.folder_btn, G.record, G.monitor, G.volume, G.time,
                    G.status, G.meter[0], G.meter[1], G.labels[0], G.labels[1], G.labels[2], G.labels[3],
                    G.labels[4], G.labels[5], G.labels[6], G.stopafter, G.device, G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7],
                    G.labels[8] };
@@ -928,6 +934,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         } else {
             tick_ui();
         }
+        return 0;
+    case WM_HSCROLL:
+        if ((HWND)lp == G.volume)
+            app_set_volume(G.app, (int)SendMessageW(G.volume, TBM_GETPOS, 0, 0));
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {

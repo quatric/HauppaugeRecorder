@@ -245,6 +245,7 @@ static NSSlider *g_picSlider[5];
     NSView *_bar;
     NSPopUpButton *_input, *_audio, *_quality;
     NSComboBox *_stopAfter;
+    NSSlider *_volume;
     NSButton *_pal, *_wide, *_previewCheck, *_monitor, *_record, *_folderButton;
     NSTextField *_time, *_status;
     MeterView *_meters;
@@ -360,7 +361,7 @@ static void rec_done(void *user, int ok, const char *path);
                                               [NSNumber numberWithFloat:8],
                                               [self label:@"Quality"], _quality, [NSNumber numberWithFloat:8],
                                               [self label:@"Save to"], _folderButton, nil];
-    NSArray *row2 = [NSArray arrayWithObjects:_record, _time, _meters, _monitor, [self label:@"Stop after"], _stopAfter, nil];
+    NSArray *row2 = [NSArray arrayWithObjects:_record, _time, _meters, _monitor, _volume, [self label:@"Stop after"], _stopAfter, nil];
     unsigned i;
     for (i = 0; i < [row1 count]; i++) {
         id v = [row1 objectAtIndex:i];
@@ -548,6 +549,12 @@ static void rec_done(void *user, int ok, const char *path);
     _meters = [[[MeterView alloc] initWithFrame:NSMakeRect(0, 0, 90, 15)] autorelease];
     _monitor = make_button(@"Play audio", self, @selector(monitorChanged:), YES);
     [_monitor setState:[ud boolForKey:@"monitor"] ? NSOnState : NSOffState];
+    _volume = [[[NSSlider alloc] initWithFrame:NSMakeRect(0, 0, 80, 18)] autorelease];
+    [_volume setMinValue:0];
+    [_volume setMaxValue:100];
+    [_volume setIntValue:app_volume(g_app)];
+    [_volume setTarget:self];
+    [_volume setAction:@selector(volumeChanged:)];
     _stopAfter = [[[NSComboBox alloc] initWithFrame:NSMakeRect(0, 0, 120, 22)] autorelease];
     [_stopAfter setFont:[NSFont systemFontOfSize:[NSFont systemFontSize]]];
     {
@@ -576,7 +583,7 @@ static void rec_done(void *user, int ok, const char *path);
     [_status setAutoresizingMask:NSViewWidthSizable];
 
     NSArray *all = [NSArray arrayWithObjects:_input, _pal, _audio, _wide, _previewCheck, _quality, _folderButton, _record, _time,
-                                             _meters, _monitor, _stopAfter, _status, nil];
+                                             _meters, _monitor, _volume, _stopAfter, _status, nil];
     unsigned i;
     for (i = 0; i < [all count]; i++)
         [_bar addSubview:[all objectAtIndex:i]];
@@ -693,6 +700,11 @@ static void rec_done(void *user, int ok, const char *path);
     BOOL on = [_wide state] == NSOnState;
     app_set_widescreen(g_app, on);
     [[self ud] setBool:on forKey:@"widescreen"];
+}
+
+- (void)volumeChanged:(id)sender
+{
+    app_set_volume(g_app, [sender intValue]);
 }
 
 - (void)monitorChanged:(id)sender

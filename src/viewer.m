@@ -471,6 +471,7 @@ static app_t *g_app;
 
     NSPopUpButton *_inputPopup, *_audioPopup, *_qualityPopup;
     NSComboBox *_stopAfterPopup;
+    NSSlider *_volumeSlider;
     NSButton *_palCheck, *_wideCheck, *_previewCheck, *_monitorCheck, *_recordButton, *_folderButton;
     Box *_bar;
     NSTextField *_timeLabel, *_statusLabel;
@@ -507,6 +508,7 @@ static app_t *g_app;
     }
     app_set_widescreen(g_app, [ud boolForKey:@"widescreen"]);
     app_set_monitor(g_app, [ud boolForKey:@"monitor"]);
+    _volumeSlider.intValue = app_volume(g_app);
     app_set_preview(g_app, [ud boolForKey:@"preview"]);
     [self restorePicture];
     [self applyStopAfter];
@@ -626,6 +628,8 @@ static app_t *g_app;
     meters.orientation = NSUserInterfaceLayoutOrientationVertical;
     meters.spacing = 2;
 
+    _volumeSlider = [NSSlider sliderWithValue:100 minValue:0 maxValue:100 target:self action:@selector(volumeChanged:)];
+    [_volumeSlider.widthAnchor constraintEqualToConstant:80].active = YES;
     _monitorCheck = make_button(@"Play audio", self, @selector(monitorChanged:), YES);
     _monitorCheck.state = [ud boolForKey:@"monitor"] ? NSControlStateValueOn : NSControlStateValueOff;
 
@@ -658,7 +662,7 @@ static app_t *g_app;
     [rowOpt setGap:16 afterView:_previewCheck];
     [rowOpt setGap:16 afterView:_folderButton];
 
-    Box *row2 = stack(@[ _recordButton, _timeLabel, meters, _monitorCheck, _statusLabel ]);
+    Box *row2 = stack(@[ _recordButton, _timeLabel, meters, _monitorCheck, _volumeSlider, _statusLabel ]);
     row2.flexible = _statusLabel;
     row2.spacing = 16;
 
@@ -898,6 +902,11 @@ static app_t *g_app;
     BOOL on = _wideCheck.state == NSControlStateValueOn;
     [NSUserDefaults.standardUserDefaults setBool:on forKey:@"widescreen"];
     app_set_widescreen(g_app, on);
+}
+
+- (void)volumeChanged:(id)sender
+{
+    app_set_volume(g_app, _volumeSlider.intValue);
 }
 
 - (void)monitorChanged:(id)sender
