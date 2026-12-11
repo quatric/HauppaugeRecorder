@@ -69,10 +69,17 @@ static void mono_ts(struct timespec *ts)
 #define RETRY_MS 2000
 
 const char *const app_quality_names[APP_QUALITIES] = { "Standard (6.5 Mbit/s)", "High (10 Mbit/s)",
-                                                       "Maximum (13.5 Mbit/s)" };
+                                                       "Maximum (13.5 Mbit/s)", "Custom bitrate" };
 const char *const app_video_names[3] = { "Component", "S-Video", "Composite" };
 const char *const app_audio_names[3] = { "Back RCA", "Front RCA", "S/PDIF" };
-static const int quality_kbps[APP_QUALITIES] = { 6500, 10000, 13500 };
+static const int quality_kbps[APP_QUALITIES] = { 6500, 10000, 13500, 0 };
+static int kbps_for(int quality)
+{
+    if (quality != 3)
+        return quality_kbps[quality];
+    int k = app_setting_int("custom_kbps", 8000);
+    return k < 1000 ? 1000 : k > 13500 ? 13500 : k;
+}
 
 typedef struct {
     int video, audio, quality, pal;
@@ -759,7 +766,7 @@ static void *worker(void *arg)
         o.video_input = (hdpvr_video_input_t)s.video;
         o.audio_input = (hdpvr_audio_input_t)s.audio;
         o.pal = s.pal;
-        o.kbps = quality_kbps[s.quality];
+        o.kbps = kbps_for(s.quality);
         o.peak_kbps = o.kbps + 2000;
         o.brightness = a->pic[0], o.contrast = a->pic[1], o.hue = a->pic[2], o.saturation = a->pic[3], o.sharpness = a->pic[4];
         int r = hdpvr_configure(a->dev, &o);
@@ -1385,6 +1392,29 @@ typedef struct {
     char path[1024];
 } stop_job_t;
 
+static void noop_out(const uint8_t *d, size_t n, void *u) { (void)d, (void)n, (void)u; }
+
+/* The setting "x264_copy": after a recording, ffmpeg makes a smaller x264 .mp4 next to the .ts (it cannot add
+ * detail the box's encoder left out, only shrink the file). HDPVR_X264_PRESET overrides the preset. */
+static void make_x264_copy(const char *ts)
+{
+    char mp4[1100], err[256];
+    snprintf(mp4, sizeof(mp4), "%s", ts);
+    char *dot = strrchr(mp4, '.');
+    snprintf(dot ? dot : mp4 + strlen(mp4), 8, ".mp4");
+    const char *preset = getenv("HDPVR_X264_PRESET");
+    const char *args[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-i", ts, "-map", "0:v:0", "-map", "0:a:0?",
+                           "-vf", "yadif=mode=send_frame:parity=auto:deint=interlaced",
+                           "-c:v", "libx264", "-preset", preset && *preset ? preset : "medium", "-crf", "18",
+                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-y", mp4,
+                           NULL };
+    decoder_t *d = dec_start(args, 0, noop_out, NULL, err, (int)sizeof(err));
+    if (d)
+        dec_finish(d);
+    else
+        fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
+}
+
 static void *stop_thread(void *arg)
 {
     stop_job_t *j = arg;
@@ -1396,6 +1426,8 @@ static void *stop_thread(void *arg)
                 (unsigned long long)dropped);
     if (j->done)
         j->done(j->user, ok, j->path);
+    if (ok && app_setting_int("x264_copy", 0))
+        make_x264_copy(j->path);
     free(j);
     return NULL;
 }

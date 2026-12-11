@@ -472,6 +472,7 @@ static app_t *g_app;
     NSPopUpButton *_inputPopup, *_audioPopup, *_qualityPopup;
     NSComboBox *_stopAfterPopup;
     NSSlider *_volumeSlider;
+    NSButton *_x264Check;
     NSButton *_palCheck, *_wideCheck, *_previewCheck, *_monitorCheck, *_recordButton, *_folderButton;
     Box *_bar;
     NSTextField *_timeLabel, *_statusLabel;
@@ -577,6 +578,12 @@ static app_t *g_app;
     [_audioPopup selectItemAtIndex:[ud integerForKey:@"audio"]];
     _qualityPopup = make_popup(app_quality_names, APP_QUALITIES, self, @selector(sourceChanged:));
     [_qualityPopup selectItemAtIndex:[ud integerForKey:@"quality"]];
+    [self refreshCustomTitle];
+
+    _x264Check = make_button(@"x264 copy", self, @selector(x264Changed:), YES);
+    _x264Check.state = app_setting_int("x264_copy", 0) ? NSControlStateValueOn : NSControlStateValueOff;
+    _x264Check.toolTip = @"After a recording, also make a smaller x264 .mp4 next to the .ts. It shrinks the file; it "
+                         @"cannot add detail the HD PVR's own encoder left out. Needs a moment after you stop.";
 
     _palCheck = make_button(@"PAL", self, @selector(sourceChanged:), YES);
     _palCheck.state = [ud boolForKey:@"pal"] ? NSControlStateValueOn : NSControlStateValueOff;
@@ -600,7 +607,7 @@ static app_t *g_app;
     /* three short rows rather than two long ones, so the window can be narrow */
     Box *row1 = stack(@[
         [self label:@"Input"], _inputPopup, _palCheck, [self label:@"Audio"], _audioPopup,
-        [self label:@"Quality"], _qualityPopup
+        [self label:@"Quality"], _qualityPopup, _x264Check
     ]);
     row1.spacing = 8;
     [row1 setGap:16 afterView:_palCheck];
@@ -835,9 +842,36 @@ static app_t *g_app;
 
 /* ---- controls ---- */
 
+- (void)refreshCustomTitle
+{
+    [_qualityPopup itemAtIndex:3].title = [NSString stringWithFormat:@"Custom (%g Mbit/s)…", app_setting_int("custom_kbps", 8000) / 1000.0];
+}
+
+- (void)x264Changed:(id)sender
+{
+    app_set_setting_int("x264_copy", _x264Check.state == NSControlStateValueOn);
+}
+
 - (void)sourceChanged:(id)sender
 {
     NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
+    if (sender == _qualityPopup && _qualityPopup.indexOfSelectedItem == 3) {
+        NSAlert *a = [NSAlert new];
+        a.messageText = @"Custom video bitrate";
+        a.informativeText = @"Average bitrate in Mbit/s (1 to 13.5, the HD PVR's limit).";
+        NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 160, 24)];
+        f.stringValue = [NSString stringWithFormat:@"%g", app_setting_int("custom_kbps", 8000) / 1000.0];
+        a.accessoryView = f;
+        [a addButtonWithTitle:@"OK"];
+        [a addButtonWithTitle:@"Cancel"];
+        a.window.initialFirstResponder = f;
+        if ([a runModal] != NSAlertFirstButtonReturn) {
+            [_qualityPopup selectItemAtIndex:[ud integerForKey:@"quality"]]; /* back to the saved choice */
+            return;
+        }
+        app_set_setting_int("custom_kbps", (int)(MIN(MAX(f.doubleValue, 1), 13.5) * 1000 + 0.5));
+        [self refreshCustomTitle];
+    }
     [ud setInteger:_inputPopup.indexOfSelectedItem forKey:@"input"];
     [ud setInteger:_audioPopup.indexOfSelectedItem forKey:@"audio"];
     [ud setInteger:_qualityPopup.indexOfSelectedItem forKey:@"quality"];

@@ -1,15 +1,23 @@
 The ffmpeg program included with HauppaugeRecorder is FFmpeg 7.1.5
-(https://ffmpeg.org), licensed under the GNU Lesser General Public License
-version 2.1 or later (see FFmpeg-COPYING.LGPLv2.1.txt). HauppaugeRecorder runs it
-as a separate program to decode the HD PVR's stream for the preview picture
-and the sound; recordings are the HD PVR's own stream and do not go through it.
+(https://ffmpeg.org) with x264 (https://www.videolan.org/developers/x264.html,
+"stable" branch, commit b35605ace3ddf7c1a5d67a2eb553f034aef41d55) linked in
+for the optional x264 .mp4 copy of a recording. Because of x264, this ffmpeg is
+licensed under the GNU General Public License version 2 or later (see
+COPYING.GPLv2.txt); FFmpeg on its own is also available under the GNU Lesser
+General Public License 2.1 or later (see FFmpeg-COPYING.LGPLv2.1.txt). The
+PowerPC build for Mac OS X 10.3 has no x264 and is LGPL.
+HauppaugeRecorder runs it as a separate program to decode the HD PVR's stream
+for the preview picture and the sound, and to make the x264 copy; the recording
+itself is the HD PVR's own stream.
 
-It is an unmodified FFmpeg built with only the parts the preview uses:
+It is an unmodified FFmpeg built with only the parts the app uses:
   configure --disable-everything --disable-autodetect --disable-network
             --enable-protocol=file,pipe --enable-demuxer=mpegts
             --enable-parser=h264,aac,ac3 --enable-decoder=h264,aac,ac3
-            --enable-encoder=rawvideo,pcm_s16le --enable-muxer=rawvideo,pcm_s16le
+            --enable-encoder=rawvideo,pcm_s16le,aac,libx264
+            --enable-muxer=rawvideo,pcm_s16le,mp4 --enable-bsf=aac_adtstoasc
             --enable-filter=yadif,scale,fps,format,null,anull,aformat,aresample
+            --enable-gpl --enable-libx264
 The exact build script is scripts/build-ffmpeg.sh in the HauppaugeRecorder
 source. The FFmpeg source code is available at
 https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz

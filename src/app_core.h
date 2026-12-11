@@ -17,7 +17,7 @@ typedef struct app app_t;
 
 enum { APP_VIDEO_COMPONENT = 0, APP_VIDEO_SVIDEO, APP_VIDEO_COMPOSITE };
 enum { APP_AUDIO_BACK = 0, APP_AUDIO_FRONT, APP_AUDIO_SPDIF };
-#define APP_QUALITIES 3 /* 0 = 6.5, 1 = 10, 2 = 13.5 Mbit/s */
+#define APP_QUALITIES 4 /* 0 = 6.5, 1 = 10, 2 = 13.5 Mbit/s, 3 = the setting "custom_kbps" (1000-13500, default 8000) */
 extern const char *const app_quality_names[APP_QUALITIES];
 extern const char *const app_video_names[3];
 extern const char *const app_audio_names[3];

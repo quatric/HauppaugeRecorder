@@ -20,6 +20,8 @@ decoder_t *dec_start(const char *const *args, size_t chunk, dec_out_cb cb, void 
 void dec_feed(decoder_t *d, const uint8_t *data, size_t len);
 /* Ends ffmpeg (killing it if it does not exit) and waits for the reader. */
 void dec_stop(decoder_t *d);
+/* For an ffmpeg that reads and writes files itself: waits until it exits on its own, then frees d. */
+void dec_finish(decoder_t *d);
 
 /* HDPVR_FFMPEG, then next to this program, then PATH. NULL if none. */
 const char *dec_find_ffmpeg(void);

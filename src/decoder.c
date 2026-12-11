@@ -417,6 +417,16 @@ decoder_t *dec_start(const char *const *args, size_t chunk, dec_out_cb cb, void 
 
 void dec_feed(decoder_t *d, const uint8_t *data, size_t len) { sink_push(d->feed, data, len); }
 
+void dec_finish(decoder_t *d)
+{
+    sink_stop(d->feed, 0);
+    close_in(d);
+    pthread_join(d->reader, NULL); /* ends when ffmpeg exits and closes its output */
+    end_child(d);
+    close_out(d);
+    free(d);
+}
+
 void dec_stop(decoder_t *d)
 {
     if (!d)
