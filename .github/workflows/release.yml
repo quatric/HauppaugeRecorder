@@ -121,6 +121,7 @@ jobs:
       - run: echo "VERSION=$(case $GITHUB_REF in (refs/tags/v*) echo ${GITHUB_REF_NAME#v} ;; (*) echo 0.0.0-dev ;; esac)" >> "$GITHUB_ENV"
       - uses: mlugg/setup-zig@v2
         with: { version: 0.17.0 }
+      - run: sudo apt-get update && sudo apt-get install -y nasm llvm
       - run: scripts/build-all.sh x86_64-linux-gnu.2.31 x86-linux-gnu.2.31 aarch64-linux-gnu.2.31 arm-linux-gnueabihf.2.31 x86_64-linux-musl aarch64-linux-musl
       - name: Package
         run: |

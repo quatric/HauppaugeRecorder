@@ -97,7 +97,7 @@ for arch in ppc i386; do
   $CC -O2 -Wall -DLEGACY_MAC=1 -I$INC -Isrc -I$V -c src/updater_mac.m -o "$O/updater_mac.o"
   $CC "$O/viewer_legacy.o" "$O/updater_mac.o" $objs "$O"/libusb/*.o $FRAMEWORKS -framework Cocoa -framework OpenGL $(libs_for $arch) \
       -o "$O/HauppaugeRecorder"
-  $CC $CFLAGS src/capture.c "$O/hdpvr.o" "$O"/libusb/*.o $FRAMEWORKS $(libs_for $arch) -o "$O/hdpvr-capture"
+  $CC $CFLAGS src/capture.c src/decoder.c src/sink.c "$O/hdpvr.o" "$O"/libusb/*.o $FRAMEWORKS $(libs_for $arch) -o "$O/hdpvr-capture"
 done
 
 for p in HauppaugeRecorder hdpvr-capture; do
