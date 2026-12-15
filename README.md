@@ -154,7 +154,8 @@ HauppaugeRecorder checks GitHub for a newer release when it starts and offers to
 
 If HauppaugeRecorder crashes, it leaves a few lines in the temporary folder: what crashed and where, the call stack's addresses, the
 program's version, the name and version of the operating system and the type of CPU. There are no file names, nothing from your
-video or sound and nothing about you. The next time you start the program that note is sent to the developer's Sentry and
+video or sound and nothing about you (Sentry's servers note the country and city a report comes from; the address itself is
+not stored). The next time you start the program that note is sent to the developer's Sentry and
 deleted, so a crash that happens to you can be fixed. Nothing is sent when nothing crashed.
 
 It needs nothing installed: it uses the `curl` that comes with macOS, Linux and Windows 10 and later, and on a computer without
