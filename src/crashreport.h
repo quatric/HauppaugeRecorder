@@ -504,6 +504,7 @@ CR_FN size_t cr_envelope(const char *rec, char *out, size_t cap)
     P(",\"platform\":\"native\",\"level\":\"fatal\",\"logger\":\"crashreport\",\"release\":\""); C(app); P("@"); C(ver);
     P("\",\"environment\":\"production\",\"tags\":{\"os\":\""); C(os); P("\",\"arch\":\""); C(arch);
     P("\"},\"contexts\":{\"os\":{\"name\":\""); C(os); P("\",\"version\":\""); C(osver); P("\"}},");
+    P("\"sdk\":{\"name\":\"crashreport\",\"version\":\"1\",\"settings\":{\"infer_ip\":\"never\"}},");
     P("\"extra\":{\"image_base\":\""); C(base); P("\",\"note\":\""); C(note); P("\"},");
     P("\"exception\":{\"values\":[{\"type\":\""); C(kind); P("\",\"value\":\""); C(kind); P(" (code "); C(code);
     P(") at "); C(fault); P("\",\"mechanism\":{\"type\":\"generic\",\"handled\":false},\"stacktrace\":{\"frames\":[");
