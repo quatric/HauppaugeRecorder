@@ -72,6 +72,10 @@ app: $(BUILD)/hdpvr-capture-app resources/Info.plist resources/AppIcon.icns $(if
 $(BUILD)/test_engine: tests/test_engine.c $(ENGINE) $(LIBUSB)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
+$(BUILD)/test_crashreport: tests/test_crashreport.c src/crashreport.h | $(BUILD)
+	$(CC) $(CFLAGS) $< -o $@
+test-crashreport: $(BUILD)/test_crashreport
+	$(BUILD)/test_crashreport
 test: $(BUILD)/test_engine
 	@[ -n "$(SAMPLE)" ] || { echo "make test SAMPLE=recording.ts"; exit 1; }
 	mkdir -p $(BUILD)/test-out
@@ -85,4 +89,4 @@ install: all
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all app ffmpeg test install clean
+.PHONY: all app ffmpeg test install clean test-crashreport

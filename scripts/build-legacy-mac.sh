@@ -93,7 +93,7 @@ for arch in ppc i386; do
     $CC $CFLAGS -c "$f" -o "$o"
     objs="$objs $o"
   done
-  $CC -O2 -Wall -DLEGACY_MAC=1 -I$INC -Isrc -I$V -c src/viewer_legacy.m -o "$O/viewer_legacy.o"
+  $CC -O2 -Wall -DLEGACY_MAC=1 -DAPP_VERSION=\"${VERSION:-0.0.0-dev}\" -I$INC -Isrc -I$V -c src/viewer_legacy.m -o "$O/viewer_legacy.o"
   $CC -O2 -Wall -DLEGACY_MAC=1 -I$INC -Isrc -I$V -c src/updater_mac.m -o "$O/updater_mac.o"
   $CC "$O/viewer_legacy.o" "$O/updater_mac.o" $objs "$O"/libusb/*.o $FRAMEWORKS -framework Cocoa -framework OpenGL $(libs_for $arch) \
       -o "$O/HauppaugeRecorder"

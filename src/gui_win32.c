@@ -1154,8 +1154,11 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, msg, wp, lp);
 }
 
+#include "crashreport.h"
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
+    crash_report_init();
     (void)prev, (void)cmdline;
     G.inst = inst;
     SetProcessDPIAware();

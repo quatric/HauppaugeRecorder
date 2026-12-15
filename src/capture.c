@@ -56,8 +56,11 @@ static void usage(const char *argv0)
 
 enum { OPT_AC3 = 256, OPT_PAL, OPT_VBR, OPT_INFO, OPT_BOOST, OPT_BRI, OPT_CON, OPT_HUE, OPT_SAT, OPT_SHA, OPT_X264 };
 
+#include "crashreport.h"
+
 int main(int argc, char **argv)
 {
+    crash_report_init();
     static const struct option longopts[] = {
         { "output", required_argument, 0, 'o' },   { "input", required_argument, 0, 'i' },
         { "audio", required_argument, 0, 'a' },    { "ac3", no_argument, 0, OPT_AC3 },

@@ -911,8 +911,11 @@ static void rec_done(void *user, int ok, const char *path)
 }
 @end
 
+#include "crashreport.h"
+
 int main(int argc, const char **argv)
 {
+    crash_report_init();
     (void)argc, (void)argv;
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
     [NSApplication sharedApplication];

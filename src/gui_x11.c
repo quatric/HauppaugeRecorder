@@ -763,8 +763,11 @@ static void update_title(void)
 }
 
 
+#include "crashreport.h"
+
 int main(void)
 {
+    crash_report_init();
     signal(SIGPIPE, SIG_IGN);
     signal(SIGCHLD, SIG_IGN);
     G.w = 1100;

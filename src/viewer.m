@@ -1295,8 +1295,11 @@ static OSStatus output_unit_render(void *ref, AudioUnitRenderActionFlags *flags,
 }
 @end
 
+#include "crashreport.h"
+
 int main(void)
 {
+    crash_report_init();
     @autoreleasepool {
         NSApplication *app = NSApplication.sharedApplication;
         app.activationPolicy = NSApplicationActivationPolicyRegular;
