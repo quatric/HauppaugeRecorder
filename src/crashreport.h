@@ -55,7 +55,6 @@
 #define CR_BACKTRACE 1
 #endif
 #elif defined(__linux__)
-#include <link.h>
 #if defined(__GLIBC__)
 #include <execinfo.h>
 #define CR_BACKTRACE 1
@@ -315,13 +314,11 @@ CR_FN void cr_on_signal(int sig, siginfo_t *si, void *ctx)
     raise(sig);
 }
 
-#if defined(__linux__)
-CR_FN int cr_phdr(struct dl_phdr_info *info, size_t size, void *data)
-{
-    (void)size;
-    *(size_t *)data = (size_t)info->dlpi_addr; /* the first object is the program itself */
-    return 1;
-}
+#if defined(__linux__) && defined(__GNUC__)
+/* The linker defines this at the ELF header of the program (like the Mach-O header on macOS);
+   weak, so a linker that does not provide it just leaves the base at 0. No <link.h> needed,
+   which keeps strict -std= builds and musl happy. */
+extern const char __ehdr_start __attribute__((weak, visibility("hidden")));
 #endif
 
 CR_FN void cr_os(char *os, size_t oc, char *ver, size_t vc, char *arch, size_t ac)
@@ -362,7 +359,9 @@ CR_FN void cr_install(void)
 #if defined(__APPLE__)
     cr_st.base = (size_t)_dyld_get_image_header(0);
 #elif defined(__linux__)
-    dl_iterate_phdr(cr_phdr, &cr_st.base);
+#if defined(__GNUC__)
+    cr_st.base = (size_t)&__ehdr_start;
+#endif
 #endif
 #ifdef CR_BACKTRACE
     {
