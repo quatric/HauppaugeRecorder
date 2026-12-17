@@ -15,36 +15,36 @@
 #include <time.h>
 #include <unistd.h>
 
-#define REQ_OUT       0x38 /* vendor | device | out */
-#define REQ_IN        0xb8
-#define CTRL_INDEX    0x0003
+#define REQ_OUT          0x38 /* vendor | device | out */
+#define REQ_IN           0xb8
+#define CTRL_INDEX       0x0003
 
-#define V_STATUS      0x0400
-#define V_START       0x0700
-#define V_STOP        0x0800
-#define V_BITRATE     0x1000
-#define V_RATE_MODE   0x1200
-#define V_GOP         0x1300
-#define V_VIDEO_INFO  0x1400
-#define V_VIDEO_IN    0x1500
-#define V_VIDEO_STD   0x1700
-#define V_AUDIO_IN    0x2500
-#define V_BRIGHTNESS  0x2900
-#define V_CONTRAST    0x2a00
-#define V_HUE         0x2b00
-#define V_SATURATION  0x2c00
-#define V_SHARPNESS   0x2d00
-#define V_FILTER      0x3100
+#define V_STATUS         0x0400
+#define V_START          0x0700
+#define V_STOP           0x0800
+#define V_BITRATE        0x1000
+#define V_RATE_MODE      0x1200
+#define V_GOP            0x1300
+#define V_VIDEO_INFO     0x1400
+#define V_VIDEO_IN       0x1500
+#define V_VIDEO_STD      0x1700
+#define V_AUDIO_IN       0x2500
+#define V_BRIGHTNESS     0x2900
+#define V_CONTRAST       0x2a00
+#define V_HUE            0x2b00
+#define V_SATURATION     0x2c00
+#define V_SHARPNESS      0x2d00
+#define V_FILTER         0x3100
 
-#define CTRL_TIMEOUT_MS 2000
-#define START_TIMEOUT_MS 8000 /* Encoder start: the Linux driver allows this long */
-#define BOOT_TIMEOUT_MS 10000 /* status and unlock: a box that just powered on is still booting */
-#define NXFERS          64 /* 1 MB in flight, as before */
-#define XFER_SIZE       (16 * 1024) /* ~10-20 ms of stream each, so data arrives evenly */
-#define STALL_MS        1500  /* no data for this long: restart the encoder */
-#define SETTLE_MS       3000  /* after configuring, a start sooner than ~2 s never sends data */
-#define FIRST_DATA_MS   10000 /* the encoder needs a few seconds to send its first data after a start */
-#define RESTART_WAIT_MS 4000  /* the firmware needs this after a stop */
+#define CTRL_TIMEOUT_MS  2000
+#define START_TIMEOUT_MS 8000        /* Encoder start: the Linux driver allows this long */
+#define BOOT_TIMEOUT_MS  10000       /* status and unlock: a box that just powered on is still booting */
+#define NXFERS           64          /* 1 MB in flight, as before */
+#define XFER_SIZE        (16 * 1024) /* ~10-20 ms of stream each, so data arrives evenly */
+#define STALL_MS         1500        /* no data for this long: restart the encoder */
+#define SETTLE_MS        3000        /* after configuring, a start sooner than ~2 s never sends data */
+#define FIRST_DATA_MS    10000       /* the encoder needs a few seconds to send its first data after a start */
+#define RESTART_WAIT_MS  4000        /* the firmware needs this after a stop */
 
 
 struct hdpvr {
@@ -57,8 +57,8 @@ struct hdpvr {
 
     struct libusb_transfer *xfers[NXFERS];
     uint8_t *bufs[NXFERS];
-    volatile int active;      /* transfers in flight */
-    volatile int streaming;   /* encoder running and transfers being resubmitted */
+    volatile int active;    /* transfers in flight */
+    volatile int streaming; /* encoder running and transfers being resubmitted */
     volatile int quit;
     pthread_t thread;
     int thread_started;
@@ -73,12 +73,14 @@ struct hdpvr {
 };
 
 static int g_verbose;
-void hdpvr_set_verbose(int level) { g_verbose = level; }
+void hdpvr_set_verbose(int level)
+{
+    g_verbose = level;
+}
 
 static void dbg(int level, const char *fmt, ...)
 {
-    if (g_verbose < level)
-        return;
+    if (g_verbose < level) return;
     va_list ap;
     va_start(ap, fmt);
     fputs("hdpvr: ", stderr);
@@ -87,7 +89,10 @@ static void dbg(int level, const char *fmt, ...)
     va_end(ap);
 }
 
-static void msleep(int ms) { usleep((useconds_t)ms * 1000); }
+static void msleep(int ms)
+{
+    usleep((useconds_t)ms * 1000);
+}
 
 static int64_t now_ms(void)
 {
@@ -106,10 +111,14 @@ static int64_t now_ms(void)
 const char *hdpvr_strerror(int err)
 {
     switch (err) {
-    case HDPVR_ERR_NO_DEVICE: return "no Hauppauge HD PVR found";
-    case HDPVR_ERR_NO_SIGNAL: return "no video signal on the selected input";
-    case HDPVR_ERR_UNLOCK: return "the HD PVR did not accept the unlock handshake";
-    case HDPVR_ERR_NO_MEMORY: return "out of memory";
+    case HDPVR_ERR_NO_DEVICE:
+        return "no Hauppauge HD PVR found";
+    case HDPVR_ERR_NO_SIGNAL:
+        return "no video signal on the selected input";
+    case HDPVR_ERR_UNLOCK:
+        return "the HD PVR did not accept the unlock handshake";
+    case HDPVR_ERR_NO_MEMORY:
+        return "out of memory";
     case HDPVR_ERR_NO_DRIVER:
         return "an HD PVR is plugged in, but it does not have the WinUSB or libusbK driver, so it cannot be opened";
     }
@@ -120,21 +129,20 @@ const char *hdpvr_strerror(int err)
 
 static int ctrl_out(hdpvr_t *dev, uint8_t req, uint16_t value, uint16_t index, const uint8_t *data, uint16_t len)
 {
-    uint8_t buf[8] = { 0 };
-    if (len > sizeof(buf))
-        return LIBUSB_ERROR_INVALID_PARAM;
-    if (len)
-        memcpy(buf, data, len);
-    int r = libusb_control_transfer(dev->h, REQ_OUT, req, value, index, len ? buf : NULL, len, dev->ctrl_timeout_ms ? dev->ctrl_timeout_ms : CTRL_TIMEOUT_MS);
+    uint8_t buf[8] = {0};
+    if (len > sizeof(buf)) return LIBUSB_ERROR_INVALID_PARAM;
+    if (len) memcpy(buf, data, len);
+    int r = libusb_control_transfer(dev->h, REQ_OUT, req, value, index, len ? buf : NULL, len,
+                                    dev->ctrl_timeout_ms ? dev->ctrl_timeout_ms : CTRL_TIMEOUT_MS);
     dbg(2, "out req 0x%02x value 0x%04x len %d -> %d", req, value, len, r);
-    if (r < 0)
-        return r;
+    if (r < 0) return r;
     return r == len ? 0 : LIBUSB_ERROR_IO;
 }
 
 static int ctrl_in(hdpvr_t *dev, uint16_t value, uint8_t *buf, uint16_t len)
 {
-    int r = libusb_control_transfer(dev->h, REQ_IN, 0x81, value, CTRL_INDEX, buf, len, dev->ctrl_timeout_ms ? dev->ctrl_timeout_ms : CTRL_TIMEOUT_MS);
+    int r = libusb_control_transfer(dev->h, REQ_IN, 0x81, value, CTRL_INDEX, buf, len,
+                                    dev->ctrl_timeout_ms ? dev->ctrl_timeout_ms : CTRL_TIMEOUT_MS);
     if (g_verbose >= 2) {
         char hex[3 * 64 + 1] = "";
         for (int i = 0; i < r && i < 64; i++)
@@ -164,8 +172,7 @@ static void mix64(uint8_t *b, unsigned shift)
 static void answer_challenge(uint8_t b[8])
 {
     for (unsigned n = 0; n < 32; n++) {
-        if (n % 4)
-            b[n / 8 + 3] = b[(n / 4) % 4];
+        if (n % 4) b[n / 8 + 3] = b[(n / 4) % 4];
         switch (n % 4) {
         case 0:
             b[3 - n / 8] = b[n / 4];
@@ -224,8 +231,7 @@ static int unlock(hdpvr_t *dev)
 static int is_hdpvr(const struct libusb_device_descriptor *d)
 {
     for (size_t i = 0; i < KNOWN_DEVICE_COUNT; i++)
-        if (d->idVendor == known_devices[i].vid && d->idProduct == known_devices[i].pid)
-            return 1;
+        if (d->idVendor == known_devices[i].vid && d->idProduct == known_devices[i].pid) return 1;
     return 0;
 }
 
@@ -233,15 +239,13 @@ static int find_bulk_in(libusb_device *udev, uint8_t *ep)
 {
     struct libusb_config_descriptor *cfg;
     int r = libusb_get_active_config_descriptor(udev, &cfg);
-    if (r)
-        return r;
+    if (r) return r;
     r = LIBUSB_ERROR_NOT_FOUND;
     if (cfg->bNumInterfaces > 0 && cfg->interface[0].num_altsetting > 0) {
         const struct libusb_interface_descriptor *d = &cfg->interface[0].altsetting[0];
         for (int e = 0; e < d->bNumEndpoints; e++) {
             const struct libusb_endpoint_descriptor *x = &d->endpoint[e];
-            if ((x->bEndpointAddress & LIBUSB_ENDPOINT_IN) &&
-                (x->bmAttributes & 3) == LIBUSB_TRANSFER_TYPE_BULK) {
+            if ((x->bEndpointAddress & LIBUSB_ENDPOINT_IN) && (x->bmAttributes & 3) == LIBUSB_TRANSFER_TYPE_BULK) {
                 *ep = x->bEndpointAddress;
                 r = 0;
                 break;
@@ -263,8 +267,7 @@ static libusb_device_handle *open_first(libusb_context *ctx, int *found, int *er
     }
     for (ssize_t i = 0; i < n && !h; i++) {
         struct libusb_device_descriptor d;
-        if (libusb_get_device_descriptor(list[i], &d) || !is_hdpvr(&d))
-            continue;
+        if (libusb_get_device_descriptor(list[i], &d) || !is_hdpvr(&d)) continue;
         (*found)++;
         int r = libusb_open(list[i], &h);
         if (r) {
@@ -295,8 +298,7 @@ void hdpvr_default_options(hdpvr_options_t *o)
 int hdpvr_open(hdpvr_t **out)
 {
     hdpvr_t *dev = calloc(1, sizeof(*dev));
-    if (!dev)
-        return HDPVR_ERR_NO_MEMORY;
+    if (!dev) return HDPVR_ERR_NO_MEMORY;
     int r = libusb_init_context(&dev->ctx, NULL, 0);
     if (r) {
         free(dev);
@@ -307,7 +309,7 @@ int hdpvr_open(hdpvr_t **out)
 #ifdef _WIN32
     if (!dev->h) {
         libusb_context *dk = NULL;
-        const struct libusb_init_option opt = { .option = LIBUSB_OPTION_USE_USBDK };
+        const struct libusb_init_option opt = {.option = LIBUSB_OPTION_USE_USBDK};
         if (libusb_init_context(&dk, &opt, 1) == 0) {
             int f2 = 0, e2 = 0;
             libusb_device_handle *h = open_first(dk, &f2, &e2, &dev->info.vid, &dev->info.pid);
@@ -324,18 +326,15 @@ int hdpvr_open(hdpvr_t **out)
     if (!dev->h) {
         libusb_exit(dev->ctx);
         free(dev);
-        if (!found)
-            return HDPVR_ERR_NO_DEVICE;
+        if (!found) return HDPVR_ERR_NO_DEVICE;
 #ifdef _WIN32
-        if (err == LIBUSB_ERROR_NOT_SUPPORTED || err == LIBUSB_ERROR_NOT_FOUND)
-            return HDPVR_ERR_NO_DRIVER;
+        if (err == LIBUSB_ERROR_NOT_SUPPORTED || err == LIBUSB_ERROR_NOT_FOUND) return HDPVR_ERR_NO_DRIVER;
 #endif
         return err ? err : HDPVR_ERR_NO_DEVICE;
     }
 
     libusb_set_auto_detach_kernel_driver(dev->h, 1); /* Linux: the hdpvr kernel driver */
-    if ((r = find_bulk_in(libusb_get_device(dev->h), &dev->ep)) ||
-        (r = libusb_claim_interface(dev->h, 0))) {
+    if ((r = find_bulk_in(libusb_get_device(dev->h), &dev->ep)) || (r = libusb_claim_interface(dev->h, 0))) {
         dbg(0, "cannot use interface 0: %s", libusb_strerror(r));
         hdpvr_close(dev);
         return r;
@@ -352,7 +351,7 @@ int hdpvr_open(hdpvr_t **out)
     }
     /* filter defaults; the fan and LEDs are switched on only while streaming (encoder_start), so the
      * box's red light is not left lit when idle */
-    static const uint8_t filter[4] = { 0x03, 0x03, 0x00, 0x00 };
+    static const uint8_t filter[4] = {0x03, 0x03, 0x00, 0x00};
     ctrl_out(dev, 0x01, V_FILTER, CTRL_INDEX, filter, 4);
 
     hdpvr_options_t o;
@@ -367,36 +366,40 @@ int hdpvr_open(hdpvr_t **out)
 
 void hdpvr_close(hdpvr_t *dev)
 {
-    if (!dev)
-        return;
+    if (!dev) return;
     hdpvr_stop(dev);
     if (dev->h) {
-        if (dev->claimed)
-            libusb_release_interface(dev->h, 0);
+        if (dev->claimed) libusb_release_interface(dev->h, 0);
         libusb_close(dev->h);
     }
-    if (dev->ctx)
-        libusb_exit(dev->ctx);
+    if (dev->ctx) libusb_exit(dev->ctx);
     free(dev);
 }
 
-const hdpvr_info_t *hdpvr_info(hdpvr_t *dev) { return &dev->info; }
+const hdpvr_info_t *hdpvr_info(hdpvr_t *dev)
+{
+    return &dev->info;
+}
 
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int clampi(int v, int lo, int hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
 
-static const uint16_t pic_regs[5] = { V_BRIGHTNESS, V_CONTRAST, V_HUE, V_SATURATION, V_SHARPNESS };
+static const uint16_t pic_regs[5] = {V_BRIGHTNESS, V_CONTRAST, V_HUE, V_SATURATION, V_SHARPNESS};
 
 int hdpvr_picture_default(hdpvr_t *dev, int i)
 {
-    static const int def_new[5] = { 0x80, 0x40, 0x0f, 0x40, 0x80 }, def_old[5] = { 0x86, 0x80, 0x80, 0x80, 0x80 };
+    static const int def_new[5] = {0x80, 0x40, 0x0f, 0x40, 0x80}, def_old[5] = {0x86, 0x80, 0x80, 0x80, 0x80};
     return dev && dev->info.firmware <= 0x15 ? def_old[i] : def_new[i];
 }
 
 int hdpvr_set_picture(hdpvr_t *dev, int i, int v)
 {
-    if (!dev || i < 0 || i > 4)
-        return LIBUSB_ERROR_INVALID_PARAM;
-    return set1(dev, pic_regs[i], (uint8_t)(v < 0 ? hdpvr_picture_default(dev, i) : clampi(v, 0, 255))) ? LIBUSB_ERROR_IO : 0;
+    if (!dev || i < 0 || i > 4) return LIBUSB_ERROR_INVALID_PARAM;
+    return set1(dev, pic_regs[i], (uint8_t)(v < 0 ? hdpvr_picture_default(dev, i) : clampi(v, 0, 255)))
+               ? LIBUSB_ERROR_IO
+               : 0;
 }
 
 int hdpvr_configure(hdpvr_t *dev, const hdpvr_options_t *o)
@@ -405,23 +408,23 @@ int hdpvr_configure(hdpvr_t *dev, const hdpvr_options_t *o)
     c.kbps = clampi(c.kbps, 1000, 13500);
     c.peak_kbps = clampi(c.peak_kbps, c.kbps + 100, 20200);
     int newfw = dev->info.firmware > 0x15;
-    static const int def_new[5] = { 0x80, 0x40, 0x0f, 0x40, 0x80 }, def_old[5] = { 0x86, 0x80, 0x80, 0x80, 0x80 };
+    static const int def_new[5] = {0x80, 0x40, 0x0f, 0x40, 0x80}, def_old[5] = {0x86, 0x80, 0x80, 0x80, 0x80};
     const int *def = newfw ? def_new : def_old;
-    int pic[5] = { c.brightness, c.contrast, c.hue, c.saturation, c.sharpness };
-    static const uint16_t pic_reg[5] = { V_BRIGHTNESS, V_CONTRAST, V_HUE, V_SATURATION, V_SHARPNESS };
+    int pic[5] = {c.brightness, c.contrast, c.hue, c.saturation, c.sharpness};
+    static const uint16_t pic_reg[5] = {V_BRIGHTNESS, V_CONTRAST, V_HUE, V_SATURATION, V_SHARPNESS};
 
     int r = 0;
     r |= set1(dev, V_VIDEO_STD, c.pal ? 1 : 0);
     r |= set1(dev, V_VIDEO_IN, (uint8_t)(c.video_input + 1));
     if (dev->info.ac3_capable) {
-        uint8_t a[2] = { (uint8_t)(c.audio_input + 1), (uint8_t)(c.ac3 ? 1 : 0) };
+        uint8_t a[2] = {(uint8_t)(c.audio_input + 1), (uint8_t)(c.ac3 ? 1 : 0)};
         r |= ctrl_out(dev, 0x01, V_AUDIO_IN, CTRL_INDEX, a, 2);
     } else {
         r |= set1(dev, V_AUDIO_IN, (uint8_t)(c.audio_input + 1));
         c.ac3 = 0;
     }
     uint16_t avg = (uint16_t)(c.kbps / 100), peak = (uint16_t)(c.peak_kbps / 100);
-    uint8_t rate[4] = { (uint8_t)avg, (uint8_t)(avg >> 8), (uint8_t)peak, (uint8_t)(peak >> 8) };
+    uint8_t rate[4] = {(uint8_t)avg, (uint8_t)(avg >> 8), (uint8_t)peak, (uint8_t)(peak >> 8)};
     r |= ctrl_out(dev, 0x01, V_BITRATE, CTRL_INDEX, rate, 4);
     r |= set1(dev, V_RATE_MODE, (uint8_t)c.rate_mode);
     r |= set1(dev, V_GOP, (uint8_t)(c.gop & 3));
@@ -439,15 +442,12 @@ int hdpvr_get_signal(hdpvr_t *dev, hdpvr_signal_t *s)
     uint8_t b[5];
     memset(s, 0, sizeof(*s));
     int r = ctrl_in(dev, V_VIDEO_INFO, b, 5);
-    if (r < 0)
-        return r;
-    if (r < 5)
-        return LIBUSB_ERROR_IO;
+    if (r < 0) return r;
+    if (r < 5) return LIBUSB_ERROR_IO;
     s->width = b[0] | b[1] << 8;
     s->height = b[2] | b[3] << 8;
     s->fps = b[4];
-    if (!s->width || !s->height || !s->fps)
-        s->width = s->height = s->fps = 0;
+    if (!s->width || !s->height || !s->fps) s->width = s->height = s->fps = 0;
     return 0;
 }
 
@@ -460,8 +460,7 @@ static void LIBUSB_CALL xfer_cb(struct libusb_transfer *x)
         dev->bytes += (uint64_t)x->actual_length;
         dev->last_data_ms = now_ms();
         dev->got_data = 1;
-        if (dev->cb)
-            dev->cb(x->buffer, (size_t)x->actual_length, dev->user);
+        if (dev->cb) dev->cb(x->buffer, (size_t)x->actual_length, dev->user);
     }
     if (dev->streaming && !dev->quit &&
         (x->status == LIBUSB_TRANSFER_COMPLETED || x->status == LIBUSB_TRANSFER_TIMED_OUT) &&
@@ -474,9 +473,8 @@ static void cancel_transfers(hdpvr_t *dev)
 {
     dev->streaming = 0;
     for (int i = 0; i < NXFERS; i++)
-        if (dev->xfers[i])
-            libusb_cancel_transfer(dev->xfers[i]);
-    struct timeval tv = { 0, 50000 };
+        if (dev->xfers[i]) libusb_cancel_transfer(dev->xfers[i]);
+    struct timeval tv = {0, 50000};
     for (int i = 0; dev->active > 0 && i < 100; i++)
         libusb_handle_events_timeout_completed(dev->ctx, &tv, NULL);
 }
@@ -498,12 +496,9 @@ static int encoder_start(hdpvr_t *dev, int timeout_ms)
     int64_t until = now_ms() + timeout_ms;
     for (;;) {
         int r = hdpvr_get_signal(dev, &s);
-        if (r)
-            return r;
-        if (s.width)
-            break;
-        if (now_ms() >= until)
-            return HDPVR_ERR_NO_SIGNAL;
+        if (r) return r;
+        if (s.width) break;
+        if (now_ms() >= until) return HDPVR_ERR_NO_SIGNAL;
         msleep(250);
     }
     dbg(1, "signal %dx%d at %d Hz", s.width, s.height, s.fps);
@@ -517,10 +512,8 @@ static int encoder_start(hdpvr_t *dev, int timeout_ms)
     dev->ctrl_timeout_ms = START_TIMEOUT_MS;
     int r = ctrl_out(dev, 0xb8, 0x0001, 0, NULL, 0);
     dev->ctrl_timeout_ms = 0;
-    if (!r)
-        r = set1(dev, V_START, 0);
-    if (r)
-        return r;
+    if (!r) r = set1(dev, V_START, 0);
+    if (r) return r;
 
     dev->streaming = 1;
     dev->got_data = 0;
@@ -556,7 +549,7 @@ static void *event_thread(void *arg)
 {
     hdpvr_t *dev = arg;
     while (!dev->quit) {
-        struct timeval tv = { 0, 100000 };
+        struct timeval tv = {0, 100000};
         libusb_handle_events_timeout_completed(dev->ctx, &tv, NULL);
         int limit = dev->got_data ? STALL_MS : FIRST_DATA_MS;
         if (dev->streaming && now_ms() - dev->last_data_ms > limit) {
@@ -565,8 +558,7 @@ static void *event_thread(void *arg)
             encoder_stop(dev);
             for (int t = 0; t < RESTART_WAIT_MS / 100 && !dev->quit; t++)
                 msleep(100);
-            if (dev->quit)
-                break;
+            if (dev->quit) break;
             dev->restarts++;
             int r = encoder_start(dev, 10000);
             if (r) {
@@ -582,8 +574,7 @@ static void *event_thread(void *arg)
 
 int hdpvr_start(hdpvr_t *dev, int timeout_ms, hdpvr_data_cb cb, void *user)
 {
-    if (dev->thread_started)
-        return 0;
+    if (dev->thread_started) return 0;
     for (int i = 0; i < NXFERS; i++) {
         dev->xfers[i] = libusb_alloc_transfer(0);
         dev->bufs[i] = malloc(XFER_SIZE);
@@ -618,16 +609,20 @@ void hdpvr_stop(hdpvr_t *dev)
         pthread_join(dev->thread, NULL);
         dev->thread_started = 0;
     }
-    if (dev->streaming || dev->active)
-        encoder_stop(dev);
+    if (dev->streaming || dev->active) encoder_stop(dev);
     for (int i = 0; i < NXFERS; i++) {
-        if (dev->xfers[i])
-            libusb_free_transfer(dev->xfers[i]);
+        if (dev->xfers[i]) libusb_free_transfer(dev->xfers[i]);
         free(dev->bufs[i]);
         dev->xfers[i] = NULL;
         dev->bufs[i] = NULL;
     }
 }
 
-uint64_t hdpvr_bytes(hdpvr_t *dev) { return dev->bytes; }
-int hdpvr_restarts(hdpvr_t *dev) { return dev->restarts; }
+uint64_t hdpvr_bytes(hdpvr_t *dev)
+{
+    return dev->bytes;
+}
+int hdpvr_restarts(hdpvr_t *dev)
+{
+    return dev->restarts;
+}

@@ -27,18 +27,18 @@ typedef enum { HDPVR_CBR = 1, HDPVR_VBR_PEAK, HDPVR_VBR_AVERAGE } hdpvr_rate_mod
 typedef struct {
     hdpvr_video_input_t video_input;
     hdpvr_audio_input_t audio_input;
-    int ac3;              /* AC-3 instead of AAC (firmware 0x0d and later) */
-    int pal;              /* 50 Hz for the SD inputs */
-    int kbps, peak_kbps;  /* average 1000-13500, peak above it up to 20200 */
+    int ac3;             /* AC-3 instead of AAC (firmware 0x0d and later) */
+    int pal;             /* 50 Hz for the SD inputs */
+    int kbps, peak_kbps; /* average 1000-13500, peak above it up to 20200 */
     hdpvr_rate_mode_t rate_mode;
-    int gop;              /* 0-3: bit 0 simple GOP, bit 1 no IDR */
+    int gop;                                              /* 0-3: bit 0 simple GOP, bit 1 no IDR */
     int brightness, contrast, hue, saturation, sharpness; /* 0-255, -1 = firmware default */
     int audio_boost;
 } hdpvr_options_t;
 
 typedef struct {
     uint16_t vid, pid;
-    int firmware;          /* version byte */
+    int firmware; /* version byte */
     char firmware_date[40];
     int ac3_capable;
 } hdpvr_info_t;
@@ -54,7 +54,8 @@ void hdpvr_default_options(hdpvr_options_t *o);
 int hdpvr_open(hdpvr_t **out);
 void hdpvr_close(hdpvr_t *dev);
 const hdpvr_info_t *hdpvr_info(hdpvr_t *dev);
-/* Live picture controls, i: 0 brightness, 1 contrast, 2 hue, 3 saturation, 4 sharpness; v 0-255, -1 = firmware default. */
+/* Live picture controls, i: 0 brightness, 1 contrast, 2 hue, 3 saturation, 4 sharpness; v 0-255, -1 = firmware default.
+ */
 int hdpvr_set_picture(hdpvr_t *dev, int i, int v);
 int hdpvr_picture_default(hdpvr_t *dev, int i);
 int hdpvr_configure(hdpvr_t *dev, const hdpvr_options_t *o);

@@ -38,8 +38,7 @@ static void mono_ts(struct timespec *ts)
 {
 #ifdef __APPLE__
     static mach_timebase_info_data_t tb;
-    if (!tb.denom)
-        mach_timebase_info(&tb);
+    if (!tb.denom) mach_timebase_info(&tb);
     uint64_t t = mach_absolute_time();
     uint64_t ns = t / tb.denom * tb.numer + t % tb.denom * tb.numer / tb.denom;
     ts->tv_sec = (time_t)(ns / 1000000000u);
@@ -49,13 +48,13 @@ static void mono_ts(struct timespec *ts)
 #endif
 }
 
-#define RING_FRAMES 131072     /* power of two, ~2.7 s at 48 kHz (the TV tuner's audio comes in half-second bursts) */
+#define RING_FRAMES 131072 /* power of two, ~2.7 s at 48 kHz (the TV tuner's audio comes in half-second bursts) */
 /* Decoded preview frames are queued and shown one per frame interval, because
  * ffmpeg hands them over in bursts as the USB data arrives. */
 #define FRAME_QUEUE 8
-#define QUEUE_KEEP 5 /* more queued than this: the preview has fallen behind, skip ahead */
+#define QUEUE_KEEP  5 /* more queued than this: the preview has fallen behind, skip ahead */
 #define QUEUE_START 3 /* frames in hand before the preview starts playing */
-#define AUDIO_RATE 48000
+#define AUDIO_RATE  48000
 /* ffmpeg's output in the CPU's own byte order: pixels as 32-bit 0x00RRGGBB, samples as int16 */
 #if defined(__BIG_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
 #define PIX_FMT "0rgb"
@@ -64,19 +63,18 @@ static void mono_ts(struct timespec *ts)
 #define PIX_FMT "bgr0"
 #define PCM_FMT "s16le"
 #endif
-#define REC_QUEUE (64u << 20)  /* ~25 s at the highest bitrate, for a slow disk */
-#define RESTART_GAP_MS 4000    /* the firmware wants this long between a stop and the next start */
-#define RETRY_MS 2000
+#define REC_QUEUE      (64u << 20) /* ~25 s at the highest bitrate, for a slow disk */
+#define RESTART_GAP_MS 4000        /* the firmware wants this long between a stop and the next start */
+#define RETRY_MS       2000
 
-const char *const app_quality_names[APP_QUALITIES] = { "Standard (6.5 Mbit/s)", "High (10 Mbit/s)",
-                                                       "Maximum (13.5 Mbit/s)", "Custom bitrate" };
-const char *const app_video_names[3] = { "Component", "S-Video", "Composite" };
-const char *const app_audio_names[3] = { "Back RCA", "Front RCA", "S/PDIF" };
-static const int quality_kbps[APP_QUALITIES] = { 6500, 10000, 13500, 0 };
+const char *const app_quality_names[APP_QUALITIES] = {"Standard (6.5 Mbit/s)", "High (10 Mbit/s)",
+                                                      "Maximum (13.5 Mbit/s)", "Custom bitrate"};
+const char *const app_video_names[3] = {"Component", "S-Video", "Composite"};
+const char *const app_audio_names[3] = {"Back RCA", "Front RCA", "S/PDIF"};
+static const int quality_kbps[APP_QUALITIES] = {6500, 10000, 13500, 0};
 static int kbps_for(int quality)
 {
-    if (quality != 3)
-        return quality_kbps[quality];
+    if (quality != 3) return quality_kbps[quality];
     int k = app_setting_int("custom_kbps", 8000);
     return k < 1000 ? 1000 : k > 13500 ? 13500 : k;
 }
@@ -110,16 +108,16 @@ struct app {
     char rec_path[1024];
 
     pthread_mutex_t frame_lock;
-    uint32_t *rgb;          /* the frame on screen */
+    uint32_t *rgb;            /* the frame on screen */
     uint32_t *q[FRAME_QUEUE]; /* decoded frames waiting for their turn */
     int q_head, q_count, q_playing;
     int64_t q_due_us, period_us;
     int fw, fh, hd;
     uint64_t seq;
     volatile int widescreen;
-    volatile int pic[5];     /* picture controls, -1 = firmware default */
-    volatile int stop_after; /* minutes, 0 = no limit */
-    volatile int preview;   /* 0: the picture is not decoded (recording and sound go on) */
+    volatile int pic[5];         /* picture controls, -1 = firmware default */
+    volatile int stop_after;     /* minutes, 0 = no limit */
+    volatile int preview;        /* 0: the picture is not decoded (recording and sound go on) */
     int dec_sw, dec_sh, dec_fps; /* what the decoders were last started for */
 
     int16_t ring_frames[RING_FRAMES * 2];
@@ -135,8 +133,8 @@ struct app {
     tvdev_t *tv;
     int tv_wide;
     volatile int tv_chunk; /* the biggest audio chunk the helper sent, in frames: the monitor's cushion follows it */
-    int tv_rec;          /* a recording is running (the helper confirmed it) */
-    int tv_rec_pending;  /* record command sent, waiting for the helper */
+    int tv_rec;            /* a recording is running (the helper confirmed it) */
+    int tv_rec_pending;    /* record command sent, waiting for the helper */
     int tv_rec_failed;
     char tv_err[300];
     double tv_sec;
@@ -153,8 +151,7 @@ static int64_t now_us(void)
 #ifdef _WIN32
     static LARGE_INTEGER f;
     LARGE_INTEGER c;
-    if (!f.QuadPart)
-        QueryPerformanceFrequency(&f);
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
     QueryPerformanceCounter(&c);
     return (int64_t)(c.QuadPart / f.QuadPart * 1000000 + c.QuadPart % f.QuadPart * 1000000 / f.QuadPart);
 #else
@@ -211,11 +208,10 @@ static void nap(app_t *a, int ms)
     struct timeval tv;
     gettimeofday(&tv, NULL);
     long long ns = (long long)tv.tv_usec * 1000 + (long long)ms * 1000000;
-    struct timespec until = { tv.tv_sec + (time_t)(ns / 1000000000), (long)(ns % 1000000000) };
+    struct timespec until = {tv.tv_sec + (time_t)(ns / 1000000000), (long)(ns % 1000000000)};
     pthread_mutex_lock(&a->lock);
     while (!a->quit && !a->retry && !a->reconfig)
-        if (pthread_cond_timedwait(&a->cv, &a->lock, &until))
-            break;
+        if (pthread_cond_timedwait(&a->cv, &a->lock, &until)) break;
     a->retry = 0;
     pthread_mutex_unlock(&a->lock);
 #endif
@@ -231,8 +227,7 @@ static void ts_packet(app_t *a, const uint8_t *p, int *start_here)
 {
     int pid = (p[1] & 0x1f) << 8 | p[2], pusi = p[1] & 0x40, afc = p[3] >> 4 & 3;
     int off = 4 + (afc & 2 ? 1 + p[4] : 0);
-    if (!(afc & 1) || off >= 188)
-        return;
+    if (!(afc & 1) || off >= 188) return;
     const uint8_t *pl = p + off;
     int n = 188 - off;
     if (pid == 0 && pusi) {
@@ -278,8 +273,7 @@ static unsigned get_bits(bits_t *r, int k)
 {
     unsigned v = 0;
     while (k--) {
-        if (r->pos >= r->n)
-            return r->pos = r->n + 1, v; /* past the end: the caller checks */
+        if (r->pos >= r->n) return r->pos = r->n + 1, v; /* past the end: the caller checks */
         v = v << 1 | (r->b[r->pos >> 3] >> (7 - (r->pos & 7)) & 1);
         r->pos++;
     }
@@ -317,28 +311,25 @@ static int sps_make_wide(uint8_t *nal, int len)
             zeros = 0;
             continue;
         }
-        if (zeros >= 2 && nal[i] <= 2)
-            break; /* the next start code */
+        if (zeros >= 2 && nal[i] <= 2) break; /* the next start code */
         zeros = nal[i] ? 0 : zeros + 1;
         map[n] = i;
         rbsp[n++] = nal[i];
     }
-    bits_t r = { rbsp, n * 8, 0 };
+    bits_t r = {rbsp, n * 8, 0};
     unsigned profile = get_bits(&r, 8);
     get_bits(&r, 16); /* constraints, level */
     get_ue(&r);       /* sps id */
-    if (profile == 100 || profile == 110 || profile == 122 || profile == 244 || profile == 44 ||
-        profile == 83 || profile == 86 || profile == 118 || profile == 128 || profile == 138 ||
-        profile == 139 || profile == 134 || profile == 135) {
+    if (profile == 100 || profile == 110 || profile == 122 || profile == 244 || profile == 44 || profile == 83 ||
+        profile == 86 || profile == 118 || profile == 128 || profile == 138 || profile == 139 || profile == 134 ||
+        profile == 135) {
         unsigned chroma = get_ue(&r);
-        if (chroma == 3)
-            get_bits(&r, 1);
+        if (chroma == 3) get_bits(&r, 1);
         get_ue(&r), get_ue(&r); /* bit depths */
         get_bits(&r, 1);
         if (get_bits(&r, 1)) /* scaling matrices */
             for (int i = 0; i < (chroma == 3 ? 12 : 8); i++)
-                if (get_bits(&r, 1))
-                    skip_scaling_list(&r, i < 6 ? 16 : 64);
+                if (get_bits(&r, 1)) skip_scaling_list(&r, i < 6 ? 16 : 64);
     }
     get_ue(&r); /* log2 max frame num */
     unsigned poc = get_ue(&r);
@@ -350,10 +341,10 @@ static int sps_make_wide(uint8_t *nal, int len)
         for (unsigned i = 0, k = get_ue(&r); i < k && i < 256 && r.pos <= r.n; i++)
             get_ue(&r);
     }
-    get_ue(&r);       /* ref frames */
+    get_ue(&r); /* ref frames */
     get_bits(&r, 1);
     get_ue(&r), get_ue(&r); /* size in macroblocks */
-    if (!get_bits(&r, 1)) /* not frame_mbs_only */
+    if (!get_bits(&r, 1))   /* not frame_mbs_only */
         get_bits(&r, 1);
     get_bits(&r, 1);
     if (get_bits(&r, 1)) /* cropping */
@@ -362,19 +353,16 @@ static int sps_make_wide(uint8_t *nal, int len)
         return 0;
     int at = r.pos;
     unsigned idc = get_bits(&r, 8);
-    if (r.pos > r.n)
-        return 0;
+    if (r.pos > r.n) return 0;
     /* the 4:3 sample aspects of SD and their 16:9 counterparts */
-    static const unsigned table[][4] = { { 8, 9, 32, 27 }, { 10, 11, 40, 33 }, { 12, 11, 16, 11 }, { 16, 15, 64, 45 } };
+    static const unsigned table[][4] = {{8, 9, 32, 27}, {10, 11, 40, 33}, {12, 11, 16, 11}, {16, 15, 64, 45}};
     if (idc == 255) {
         unsigned sw = get_bits(&r, 16), sh = get_bits(&r, 16);
-        if (r.pos > r.n)
-            return 0;
+        if (r.pos > r.n) return 0;
         int i = 0;
         while (i < 4 && !(table[i][0] == sw && table[i][1] == sh))
             i++;
-        if (i == 4)
-            return 0; /* already wide, or not SD */
+        if (i == 4) return 0; /* already wide, or not SD */
         sw = table[i][2], sh = table[i][3];
         for (int k = 0; k < 32; k++) { /* write the two fields back bit by bit */
             int bit = k < 16 ? sw >> (15 - k) & 1 : sh >> (31 - k) & 1, p = at + 8 + k;
@@ -391,8 +379,7 @@ static int sps_make_wide(uint8_t *nal, int len)
     }
     /* the new bytes must not need emulation prevention where the old ones did not */
     for (int i = 0; i + 2 < n; i++)
-        if (!rbsp[i] && !rbsp[i + 1] && rbsp[i + 2] <= 3 && map[i + 2] == map[i] + 2)
-            return 0;
+        if (!rbsp[i] && !rbsp[i + 1] && rbsp[i + 2] <= 3 && map[i + 2] == map[i] + 2) return 0;
     for (int i = 0; i < n; i++)
         nal[map[i]] = rbsp[i];
     return 1;
@@ -403,12 +390,10 @@ static void wide_packet(uint8_t *p)
 {
     int pusi = p[1] & 0x40, afc = p[3] >> 4 & 3;
     int off = 4 + (afc & 2 ? 1 + p[4] : 0);
-    if (!pusi || !(afc & 1) || off + 9 >= 188)
-        return;
+    if (!pusi || !(afc & 1) || off + 9 >= 188) return;
     uint8_t *pl = p + off;
     int n = 188 - off;
-    if (pl[0] || pl[1] || pl[2] != 1 || (pl[3] & 0xf0) != 0xe0)
-        return;
+    if (pl[0] || pl[1] || pl[2] != 1 || (pl[3] & 0xf0) != 0xe0) return;
     for (int i = 9 + pl[8]; i + 3 < n; i++)
         if (!pl[i] && !pl[i + 1] && pl[i + 2] == 1 && (pl[i + 3] & 0x1f) == 7) {
             sps_make_wide(pl + i + 3, n - i - 3);
@@ -424,11 +409,9 @@ static void on_data(const uint8_t *data, size_t len, void *user)
      * written packet by packet instead, so its SPS can be patched */
     size_t raw_from = a->rec && a->rec_synced && !a->rec_wide ? 0 : len;
     for (size_t i = 0; i < len; i++) {
-        if (!a->pkt_n && data[i] != 0x47)
-            continue; /* find the next sync byte */
+        if (!a->pkt_n && data[i] != 0x47) continue; /* find the next sync byte */
         a->pkt[a->pkt_n++] = data[i];
-        if (a->pkt_n < 188)
-            continue;
+        if (a->pkt_n < 188) continue;
         a->pkt_n = 0;
         int start = 0;
         int waiting = a->rec && !a->rec_synced;
@@ -437,10 +420,8 @@ static void on_data(const uint8_t *data, size_t len, void *user)
             start = 1; /* no SPS seen: start anyway, players will cope */
         if (a->rec && a->rec_wide && (start || a->rec_synced)) {
             if (start) {
-                if (a->have_pat)
-                    sink_push(a->rec, a->pat, 188);
-                if (a->have_pmt)
-                    sink_push(a->rec, a->pmt, 188);
+                if (a->have_pat) sink_push(a->rec, a->pat, 188);
+                if (a->have_pmt) sink_push(a->rec, a->pmt, 188);
                 a->rec_synced = 1;
             }
             wide_packet(a->pkt);
@@ -448,21 +429,16 @@ static void on_data(const uint8_t *data, size_t len, void *user)
             continue;
         }
         if (start) {
-            if (a->have_pat)
-                sink_push(a->rec, a->pat, 188);
-            if (a->have_pmt)
-                sink_push(a->rec, a->pmt, 188);
+            if (a->have_pat) sink_push(a->rec, a->pat, 188);
+            if (a->have_pmt) sink_push(a->rec, a->pmt, 188);
             sink_push(a->rec, a->pkt, 188);
             a->rec_synced = 1;
             raw_from = i + 1;
         }
     }
-    if (a->rec && raw_from < len)
-        sink_push(a->rec, data + raw_from, len - raw_from);
-    if (a->vdec)
-        dec_feed(a->vdec, data, len);
-    if (a->adec)
-        dec_feed(a->adec, data, len);
+    if (a->rec && raw_from < len) sink_push(a->rec, data + raw_from, len - raw_from);
+    if (a->vdec) dec_feed(a->vdec, data, len);
+    if (a->adec) dec_feed(a->adec, data, len);
     pthread_mutex_unlock(&a->data_lock);
 }
 
@@ -493,8 +469,7 @@ static void advance_frame(app_t *a)
     }
     /* the screen asks every ~16 ms: a frame due within half of that goes now, or
      * jitter would hold every other frame back a whole refresh */
-    if (!a->q_count || now + 8000 < a->q_due_us)
-        return;
+    if (!a->q_count || now + 8000 < a->q_due_us) return;
     while (a->q_count > QUEUE_KEEP) { /* behind: skip to stay close to live */
         a->q_head = (a->q_head + 1) % FRAME_QUEUE;
         a->q_count--;
@@ -527,8 +502,7 @@ static void on_audio(const uint8_t *data, size_t len, void *user)
 static void clear_frame(app_t *a)
 {
     pthread_mutex_lock(&a->frame_lock);
-    if (a->rgb)
-        memset(a->rgb, 0, (size_t)a->fw * a->fh * 4);
+    if (a->rgb) memset(a->rgb, 0, (size_t)a->fw * a->fh * 4);
     a->q_head = a->q_count = a->q_playing = 0;
     a->seq++;
     pthread_mutex_unlock(&a->frame_lock);
@@ -584,16 +558,16 @@ static decoder_t *start_video(app_t *a, int sh, int fps, char *err, int errlen)
     char vf[256], rate[48] = "";
     if (fps >= 50) /* 720p60/50: half the frames are plenty for a preview */
         snprintf(rate, sizeof(rate), ",fps=%s", fps == 50 ? "25" : "30000/1001");
-    snprintf(vf, sizeof(vf), "yadif=mode=send_frame:parity=auto:deint=interlaced,scale=%d:%d%s,format=" PIX_FMT,
-             a->fw, a->fh, rate);
-    const char *vargs[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
+    snprintf(vf, sizeof(vf), "yadif=mode=send_frame:parity=auto:deint=interlaced,scale=%d:%d%s,format=" PIX_FMT, a->fw,
+             a->fh, rate);
+    const char *vargs[] = {"-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
 #ifdef __ppc__
-                            /* PowerPC: decode faster at some cost in picture quality; it is only the preview */
-                            "-skip_loop_filter", "all", "-flags2", "fast",
+                           /* PowerPC: decode faster at some cost in picture quality; it is only the preview */
+                           "-skip_loop_filter", "all", "-flags2", "fast",
 #endif
-                            "-probesize", "400000", "-analyzeduration", "1000000", "-f", "mpegts", "-i", "pipe:0",
-                            "-map", "0:v:0", "-an", "-sn", "-vf", vf, "-f", "rawvideo", "-pix_fmt", PIX_FMT,
-                            "-flush_packets", "1", "pipe:1", NULL };
+                           "-probesize", "400000", "-analyzeduration", "1000000", "-f", "mpegts", "-i", "pipe:0",
+                           "-map", "0:v:0", "-an", "-sn", "-vf", vf, "-f", "rawvideo", "-pix_fmt", PIX_FMT,
+                           "-flush_packets", "1", "pipe:1", NULL};
     return dec_start(vargs, (size_t)a->fw * a->fh * 4, on_video, a, err, errlen);
 }
 
@@ -603,10 +577,34 @@ static void start_decoders(app_t *a, int sw, int sh, int fps)
     a->dec_sw = sw, a->dec_sh = sh, a->dec_fps = fps;
     char err[300] = "";
     decoder_t *v = a->preview ? start_video(a, sh, fps, err, sizeof(err)) : NULL;
-    const char *aargs[] = { "-hide_banner", "-loglevel", "error", "-nostdin", "-fflags", "nobuffer",
-                            "-probesize", "400000", "-analyzeduration", "1000000", "-f", "mpegts", "-i", "pipe:0",
-                            "-map", "0:a:0", "-vn", "-sn", "-ac", "2", "-ar", "48000", "-f", PCM_FMT,
-                            "-flush_packets", "1", "pipe:1", NULL };
+    const char *aargs[] = {"-hide_banner",
+                           "-loglevel",
+                           "error",
+                           "-nostdin",
+                           "-fflags",
+                           "nobuffer",
+                           "-probesize",
+                           "400000",
+                           "-analyzeduration",
+                           "1000000",
+                           "-f",
+                           "mpegts",
+                           "-i",
+                           "pipe:0",
+                           "-map",
+                           "0:a:0",
+                           "-vn",
+                           "-sn",
+                           "-ac",
+                           "2",
+                           "-ar",
+                           "48000",
+                           "-f",
+                           PCM_FMT,
+                           "-flush_packets",
+                           "1",
+                           "pipe:1",
+                           NULL};
     decoder_t *au = (v || !a->preview) ? dec_start(aargs, 4 * 480, on_audio, a, err, sizeof(err)) : NULL;
     if ((a->preview && !v) || !au) {
         char msg[400];
@@ -758,8 +756,7 @@ static void *worker(void *arg)
         set_state(a, APP_STARTING, "Starting the encoder (%s)...", in);
         while (!a->quit && !a->reconfig && now_ms() < not_before)
             nap(a, (int)(not_before - now_ms()));
-        if (a->quit || a->reconfig)
-            continue;
+        if (a->quit || a->reconfig) continue;
 
         hdpvr_options_t o;
         hdpvr_default_options(&o);
@@ -768,7 +765,8 @@ static void *worker(void *arg)
         o.pal = s.pal;
         o.kbps = kbps_for(s.quality);
         o.peak_kbps = o.kbps + 2000;
-        o.brightness = a->pic[0], o.contrast = a->pic[1], o.hue = a->pic[2], o.saturation = a->pic[3], o.sharpness = a->pic[4];
+        o.brightness = a->pic[0], o.contrast = a->pic[1], o.hue = a->pic[2], o.saturation = a->pic[3],
+        o.sharpness = a->pic[4];
         int r = hdpvr_configure(a->dev, &o);
         if (r) {
             set_state(a, APP_STARTING, "Configuring the HD PVR failed: %s", hdpvr_strerror(r));
@@ -779,15 +777,13 @@ static void *worker(void *arg)
 
         /* Start the preview's ffmpeg now, while the encoder settles (hdpvr_start waits ~3 s):
          * launching it takes a moment, and the stream would otherwise pile up behind it. */
-        hdpvr_signal_t pre = { 0, 0, 0 };
-        if (hdpvr_get_signal(a->dev, &pre) == 0 && pre.width)
-            start_decoders(a, pre.width, pre.height, pre.fps);
+        hdpvr_signal_t pre = {0, 0, 0};
+        if (hdpvr_get_signal(a->dev, &pre) == 0 && pre.width) start_decoders(a, pre.width, pre.height, pre.fps);
 
         /* wait for a picture; the source may be switched on later */
         for (;;) {
             r = hdpvr_start(a->dev, 2500, on_data, a);
-            if (r != HDPVR_ERR_NO_SIGNAL || a->quit || a->reconfig)
-                break;
+            if (r != HDPVR_ERR_NO_SIGNAL || a->quit || a->reconfig) break;
             set_state(a, APP_NO_SIGNAL, "No picture on the %s input", in);
         }
         if (r) {
@@ -800,7 +796,7 @@ static void *worker(void *arg)
             continue;
         }
 
-        hdpvr_signal_t sig = { 0, 0, 0 };
+        hdpvr_signal_t sig = {0, 0, 0};
         hdpvr_get_signal(a->dev, &sig);
         pthread_mutex_lock(&a->lock);
         a->sig_w = sig.width, a->sig_h = sig.height, a->sig_fps = sig.fps;
@@ -814,8 +810,7 @@ static void *worker(void *arg)
         int lost = 0;
         while (!a->quit && !a->reconfig) {
             nap(a, 1000);
-            if (a->quit || a->reconfig)
-                break;
+            if (a->quit || a->reconfig) break;
             sync_preview(a);
             hdpvr_signal_t now;
             if ((r = hdpvr_get_signal(a->dev, &now))) {
@@ -853,24 +848,28 @@ static void *worker(void *arg)
         }
     }
     stop_decoders(a);
-    if (a->dev)
-        close_device(a);
+    if (a->dev) close_device(a);
     return NULL;
 }
 
 /* ---- public: lifecycle and state ---- */
 
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
-static void output_cb(int16_t *out, int frames, void *user) { app_audio_render(user, out, frames); }
+static void output_cb(int16_t *out, int frames, void *user)
+{
+    app_audio_render(user, out, frames);
+}
 #endif
 
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static int clampi(int v, int lo, int hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
 
 app_t *app_start(int video_input, int audio_input, int quality, int pal)
 {
     app_t *a = calloc(1, sizeof(*a));
-    if (!a)
-        return NULL;
+    if (!a) return NULL;
     for (int i = 0; i < 5; i++)
         a->pic[i] = -1;
     pthread_mutex_init(&a->lock, NULL);
@@ -898,8 +897,7 @@ app_t *app_start(int video_input, int audio_input, int quality, int pal)
     a->period_us = 1001000 / 30;
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
     a->out = sa_output_start(AUDIO_RATE, output_cb, a);
-    if (!a->out)
-        snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
+    if (!a->out) snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
 #endif
     if (!alloc_ok || pthread_create(&a->worker, NULL, worker, a)) {
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
@@ -922,8 +920,7 @@ static void tv_free(app_t *a);
 
 void app_close(app_t *a)
 {
-    if (!a)
-        return;
+    if (!a) return;
     if (a->tv) {
         tv_free(a);
         return;
@@ -975,11 +972,10 @@ void app_set_source(app_t *a, int video_input, int audio_input, int quality, int
         app_tv_command(a, "pal %d", pal != 0);
         return;
     }
-    if (app_is_recording(a))
-        return;
+    if (app_is_recording(a)) return;
     pthread_mutex_lock(&a->lock);
-    source_t n = { clampi(video_input, 0, 2), clampi(audio_input, 0, 2), clampi(quality, 0, APP_QUALITIES - 1),
-                   pal != 0 };
+    source_t n = {clampi(video_input, 0, 2), clampi(audio_input, 0, 2), clampi(quality, 0, APP_QUALITIES - 1),
+                  pal != 0};
     if (memcmp(&n, &a->src, sizeof(n))) {
         a->src = n;
         a->reconfig = 1;
@@ -1006,7 +1002,10 @@ void app_status(app_t *a, char *out, int len)
     pthread_mutex_unlock(&a->lock);
 }
 
-const char *app_audio_problem(app_t *a) { return a->problem[0] ? a->problem : NULL; }
+const char *app_audio_problem(app_t *a)
+{
+    return a->problem[0] ? a->problem : NULL;
+}
 
 int app_signal(app_t *a, int *w, int *h, int *fps)
 {
@@ -1029,8 +1028,7 @@ int app_get_frame(app_t *a, uint32_t *buf, int w, int h, uint64_t *seq)
 {
     int copied = 0;
     pthread_mutex_lock(&a->frame_lock);
-    if (!a->tv)
-        advance_frame(a);
+    if (!a->tv) advance_frame(a);
     if (a->seq != *seq && w == a->fw && h == a->fh) {
         memcpy(buf, a->rgb, (size_t)w * h * 4);
         *seq = a->seq;
@@ -1057,27 +1055,22 @@ double app_aspect(app_t *a)
 void app_set_widescreen(app_t *a, int on)
 {
     a->widescreen = on;
-    if (a->tv)
-        tv_send(a->tv, "wide %d", on != 0);
+    if (a->tv) tv_send(a->tv, "wide %d", on != 0);
 }
 
 void app_set_picture(app_t *a, int i, int v)
 {
-    if (i < 0 || i > 4)
-        return;
+    if (i < 0 || i > 4) return;
     a->pic[i] = v;
     pthread_mutex_lock(&a->lock);
-    if (a->dev && !a->tv)
-        hdpvr_set_picture(a->dev, i, v);
+    if (a->dev && !a->tv) hdpvr_set_picture(a->dev, i, v);
     pthread_mutex_unlock(&a->lock);
 }
 
 int app_get_picture(app_t *a, int i)
 {
-    if (i < 0 || i > 4)
-        return 0;
-    if (a->pic[i] >= 0)
-        return a->pic[i];
+    if (i < 0 || i > 4) return 0;
+    if (a->pic[i] >= 0) return a->pic[i];
     pthread_mutex_lock(&a->lock);
     int d = a->tv ? 128 : hdpvr_picture_default(a->dev, i);
     pthread_mutex_unlock(&a->lock);
@@ -1086,8 +1079,7 @@ int app_get_picture(app_t *a, int i)
 
 void app_set_preview(app_t *a, int on)
 {
-    if (a->tv)
-        tv_send(a->tv, "preview %d", on != 0);
+    if (a->tv) tv_send(a->tv, "preview %d", on != 0);
     pthread_mutex_lock(&a->lock);
     a->preview = on != 0;
     a->retry = 1;
@@ -1095,7 +1087,10 @@ void app_set_preview(app_t *a, int on)
     pthread_mutex_unlock(&a->lock);
 }
 
-int app_preview(app_t *a) { return a->preview; }
+int app_preview(app_t *a)
+{
+    return a->preview;
+}
 
 /* ---- sound ---- */
 
@@ -1104,8 +1099,7 @@ void app_peaks(app_t *a, double db[2])
     for (int c = 0; c < 2; c++) {
         int p = __atomic_exchange_n(&a->peak[c], 0, __ATOMIC_RELAXED);
         db[c] = p > 0 ? 20 * log10(p / 32768.0) : -60;
-        if (db[c] < -60)
-            db[c] = -60;
+        if (db[c] < -60) db[c] = -60;
     }
 }
 
@@ -1115,13 +1109,15 @@ void app_set_volume(app_t *a, int pct)
     app_set_setting_int("volume", a->volume);
 }
 
-int app_volume(app_t *a) { return a->volume; }
+int app_volume(app_t *a)
+{
+    return a->volume;
+}
 
 void app_set_monitor(app_t *a, int on)
 {
     a->monitor = on;
-    if (a->tv)
-        tv_send(a->tv, "monitor %d", on != 0);
+    if (a->tv) tv_send(a->tv, "monitor %d", on != 0);
 }
 
 /* 150 ms behind the decoder: ffmpeg hands the sound over a few AAC frames at a time as the
@@ -1131,13 +1127,15 @@ static int render(app_t *a, int16_t *out, float *L, float *R, int frames)
     uint32_t target = AUDIO_RATE * 150 / 1000;
     if (a->tv) { /* the tuner delivers its sound in bursts; the cushion has to outlast one */
         uint32_t c = (uint32_t)a->tv_chunk * 13 / 10;
-        if (c > target)
-            target = c;
+        if (c > target) target = c;
     }
     return monitor_ring_read(&a->ring, target, out, L, R, frames, a->monitor ? a->volume / 100.0f : 0.0f);
 }
 
-int app_audio_render(app_t *a, int16_t *out, int frames) { return render(a, out, NULL, NULL, frames); }
+int app_audio_render(app_t *a, int16_t *out, int frames)
+{
+    return render(a, out, NULL, NULL, frames);
+}
 int app_audio_render_float(app_t *a, float *left, float *right, int frames)
 {
     return render(a, NULL, left, right, frames);
@@ -1161,8 +1159,7 @@ static int make_dir(const char *path)
 {
 #ifdef _WIN32
     wchar_t wp[1024];
-    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024))
-        return -1;
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wp, 1024)) return -1;
     return CreateDirectoryW(wp, NULL) || GetLastError() == ERROR_ALREADY_EXISTS ? 0 : -1;
 #else
     return mkdir(path, 0755) == 0 || access(path, F_OK) == 0 ? 0 : -1;
@@ -1182,23 +1179,21 @@ void app_timestamped_path(const char *folder, const char *ext, char *out, int le
     strftime(stamp, sizeof(stamp), "%Y-%m-%d at %H.%M.%S", &tm);
     size_t fl = strlen(folder);
     int sep = fl && folder[fl - 1] != '/' && folder[fl - 1] != '\\';
-    snprintf(out, (size_t)len, "%s%s" APP_NAME " %s.%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp,
-             ext);
+    snprintf(out, (size_t)len, "%s%s" APP_NAME " %s.%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp, ext);
     /* a second file in the same second (two snapshots, or a quick stop and start) must not overwrite the first */
     for (int n = 2; n < 1000; n++) {
         FILE *f = app_fopen(out, "rb");
-        if (!f)
-            break;
+        if (!f) break;
         fclose(f);
-        snprintf(out, (size_t)len, "%s%s" APP_NAME " %s (%d).%s", folder,
-                 sep ? (DIR_SEP == '/' ? "/" : "\\") : "", stamp, n, ext);
+        snprintf(out, (size_t)len, "%s%s" APP_NAME " %s (%d).%s", folder, sep ? (DIR_SEP == '/' ? "/" : "\\") : "",
+                 stamp, n, ext);
     }
 }
 
 void app_default_folder(char *out, int len)
 {
 #ifdef _WIN32
-    static const GUID videos = { 0x18989b1d, 0x99b5, 0x455b, { 0x84, 0x1c, 0xab, 0x7c, 0x74, 0xe4, 0xdd, 0xfc } };
+    static const GUID videos = {0x18989b1d, 0x99b5, 0x455b, {0x84, 0x1c, 0xab, 0x7c, 0x74, 0xe4, 0xdd, 0xfc}};
     PWSTR w = NULL;
     out[0] = 0;
     if (SUCCEEDED(SHGetKnownFolderPath(&videos, 0, NULL, &w)))
@@ -1224,12 +1219,10 @@ void app_default_folder(char *out, int len)
     if (f) {
         while (fgets(line, sizeof(line), f)) {
             char *v = strstr(line, "XDG_VIDEOS_DIR=\"");
-            if (v != line)
-                continue;
+            if (v != line) continue;
             v += 16;
             char *end = strchr(v, '"');
-            if (end)
-                *end = 0;
+            if (end) *end = 0;
             if (!strncmp(v, "$HOME", 5))
                 snprintf(out, (size_t)len, "%s%s", home ? home : "", v + 5);
             else
@@ -1238,8 +1231,7 @@ void app_default_folder(char *out, int len)
         fclose(f);
     }
 #endif
-    if (access(out, F_OK) != 0)
-        snprintf(out, (size_t)len, "%s", home ? home : ".");
+    if (access(out, F_OK) != 0) snprintf(out, (size_t)len, "%s", home ? home : ".");
 #endif
 }
 
@@ -1274,11 +1266,9 @@ void app_setting_str(const char *key, char *out, int len, const char *def)
     snprintf(out, (size_t)len, "%s", def ? def : "");
     settings_path(path, sizeof(path));
     FILE *f = app_fopen(path, "r");
-    if (!f)
-        return;
+    if (!f) return;
     while (fgets(line, sizeof(line), f)) {
-        if (strncmp(line, key, kl) || line[kl] != '=')
-            continue;
+        if (strncmp(line, key, kl) || line[kl] != '=') continue;
         line[strcspn(line, "\r\n")] = 0;
         snprintf(out, (size_t)len, "%s", line + kl + 1);
     }
@@ -1297,20 +1287,17 @@ void app_set_setting_str(const char *key, const char *v)
     char path[1200], line[1200];
     size_t kl = strlen(key), used = 0, cap = 4096;
     char *all = malloc(cap);
-    if (!all)
-        return;
+    if (!all) return;
     all[0] = 0;
     settings_path(path, sizeof(path));
     FILE *f = app_fopen(path, "r");
     if (f) {
         while (fgets(line, sizeof(line), f)) {
-            if (!strncmp(line, key, kl) && line[kl] == '=')
-                continue;
+            if (!strncmp(line, key, kl) && line[kl] == '=') continue;
             size_t n = strlen(line);
             if (used + n + 2 > cap) {
                 char *b = realloc(all, cap *= 2);
-                if (!b)
-                    break;
+                if (!b) break;
                 all = b;
             }
             memcpy(all + used, line, n + 1);
@@ -1337,7 +1324,10 @@ void app_set_setting_int(const char *key, int v)
 
 /* ---- recording ---- */
 
-static int write_file(void *ctx, const uint8_t *p, size_t n) { return fwrite(p, 1, n, ctx) == n ? 0 : -1; }
+static int write_file(void *ctx, const uint8_t *p, size_t n)
+{
+    return fwrite(p, 1, n, ctx) == n ? 0 : -1;
+}
 
 static int tv_record_start(app_t *a, const char *folder, char *path, int pathlen, char *err, int errlen);
 
@@ -1347,8 +1337,7 @@ int app_record_start(app_t *a, const char *folder, char *path, int pathlen, char
         snprintf(err, (size_t)errlen, "There is no picture to record yet.");
         return -1;
     }
-    if (a->tv)
-        return tv_record_start(a, folder, path, pathlen, err, errlen);
+    if (a->tv) return tv_record_start(a, folder, path, pathlen, err, errlen);
     pthread_mutex_lock(&a->data_lock);
     int busy = a->rec != NULL;
     pthread_mutex_unlock(&a->data_lock);
@@ -1401,12 +1390,10 @@ static void *stop_thread(void *arg)
     if (dropped)
         fprintf(stderr, APP_NAME ": %llu bytes were dropped because the disk was too slow\n",
                 (unsigned long long)dropped);
-    if (j->done)
-        j->done(j->user, ok, j->path);
+    if (j->done) j->done(j->user, ok, j->path);
     if (ok && app_setting_int("x264_copy", 0)) {
         char err[256];
-        if (dec_x264_copy(j->path, err, (int)sizeof(err)))
-            fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
+        if (dec_x264_copy(j->path, err, (int)sizeof(err))) fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
     }
     free(j);
     return NULL;
@@ -1422,8 +1409,7 @@ void app_record_stop(app_t *a, app_done_cb done, void *user)
             a->tv_done_user = user;
         }
         pthread_mutex_unlock(&a->lock);
-        if (rec)
-            tv_send(a->tv, "stop");
+        if (rec) tv_send(a->tv, "stop");
         return;
     }
     pthread_mutex_lock(&a->data_lock);
@@ -1432,14 +1418,12 @@ void app_record_stop(app_t *a, app_done_cb done, void *user)
     a->rec = NULL;
     a->rec_file = NULL;
     pthread_mutex_unlock(&a->data_lock);
-    if (!rec)
-        return;
+    if (!rec) return;
     stop_job_t *j = calloc(1, sizeof(*j));
     if (!j) { /* out of memory: still close the file */
         int ok = sink_stop(rec, 1) == 0;
         ok &= fclose(f) == 0;
-        if (done)
-            done(user, ok, a->rec_path);
+        if (done) done(user, ok, a->rec_path);
         return;
     }
     j->rec = rec;
@@ -1468,10 +1452,10 @@ int app_is_recording(app_t *a)
     return r;
 }
 
-const int app_stop_after_minutes[APP_STOP_AFTERS] = { 0, 5, 10, 15, 30, 60, 90, 120, 180, 240, 360, 480, 600, 720 };
-const char *const app_stop_after_names[APP_STOP_AFTERS] = { "No limit", "5 min", "10 min", "15 min", "30 min",
-                                                            "1 hour", "1.5 hours", "2 hours", "3 hours",
-    "4 hours", "6 hours", "8 hours", "10 hours", "12 hours" };
+const int app_stop_after_minutes[APP_STOP_AFTERS] = {0, 5, 10, 15, 30, 60, 90, 120, 180, 240, 360, 480, 600, 720};
+const char *const app_stop_after_names[APP_STOP_AFTERS] = {"No limit", "5 min",     "10 min",   "15 min",  "30 min",
+                                                           "1 hour",   "1.5 hours", "2 hours",  "3 hours", "4 hours",
+                                                           "6 hours",  "8 hours",   "10 hours", "12 hours"};
 
 void app_set_stop_after(app_t *a, int index)
 {
@@ -1493,13 +1477,10 @@ int app_parse_stop_after(const char *text)
     char buf[64];
     size_t n = 0;
     for (; text && *text && n < sizeof(buf) - 1; text++)
-        if (*text != ' ' && *text != '\t')
-            buf[n++] = (char)(*text >= 'A' && *text <= 'Z' ? *text + 32 : *text);
+        if (*text != ' ' && *text != '\t') buf[n++] = (char)(*text >= 'A' && *text <= 'Z' ? *text + 32 : *text);
     buf[n] = 0;
-    if (!n)
-        return -1;
-    if (!strcmp(buf, "nolimit") || !strcmp(buf, "none") || !strcmp(buf, "off"))
-        return 0;
+    if (!n) return -1;
+    if (!strcmp(buf, "nolimit") || !strcmp(buf, "none") || !strcmp(buf, "off")) return 0;
     char *end;
     double v = strtod(buf, &end);
     if (end == buf || !(v >= 0 && v < 1e9)) /* also rejects nan, and keeps the casts below in range */
@@ -1508,8 +1489,7 @@ int app_parse_stop_after(const char *text)
     if (*end == ':') { /* h:mm */
         char *end2;
         long m = strtol(end + 1, &end2, 10);
-        if (end2 == end + 1 || m < 0 || m > 59 || *end2)
-            return -1;
+        if (end2 == end + 1 || m < 0 || m > 59 || *end2) return -1;
         minutes = (long)v * 60.0 + (double)m;
     } else {
         const char *rest = end;
@@ -1517,25 +1497,21 @@ int app_parse_stop_after(const char *text)
             rest++;
         size_t ul = (size_t)(rest - end);
         char unit[16];
-        if (ul >= sizeof(unit))
-            return -1;
+        if (ul >= sizeof(unit)) return -1;
         memcpy(unit, end, ul);
         unit[ul] = 0;
         if (!*unit || !strcmp(unit, "m") || !strcmp(unit, "min") || !strcmp(unit, "mins") || !strcmp(unit, "minute") ||
             !strcmp(unit, "minutes")) {
             minutes = v;
-            if (*rest)
-                return -1;
+            if (*rest) return -1;
         } else if (!strcmp(unit, "h") || !strcmp(unit, "hr") || !strcmp(unit, "hrs") || !strcmp(unit, "hour") ||
                    !strcmp(unit, "hours")) {
             minutes = v * 60.0;
             if (*rest) { /* "2h15", "2h15min" */
                 char *end2;
                 long m = strtol(rest, &end2, 10);
-                if (end2 == rest || m < 0 || m > 59)
-                    return -1;
-                if (strcmp(end2, "") && strcmp(end2, "m") && strcmp(end2, "min") && strcmp(end2, "mins"))
-                    return -1;
+                if (end2 == rest || m < 0 || m > 59) return -1;
+                if (strcmp(end2, "") && strcmp(end2, "m") && strcmp(end2, "min") && strcmp(end2, "mins")) return -1;
                 minutes += (double)m;
             }
         } else {
@@ -1543,8 +1519,7 @@ int app_parse_stop_after(const char *text)
         }
     }
     minutes += 0.5;
-    if (minutes > APP_STOP_AFTER_MAX)
-        return APP_STOP_AFTER_MAX;
+    if (minutes > APP_STOP_AFTER_MAX) return APP_STOP_AFTER_MAX;
     return (int)minutes;
 }
 
@@ -1601,16 +1576,21 @@ uint64_t app_record_bytes(app_t *a)
 
 /* ---- TV tuner mode ---- */
 
-int app_tv_available(void) { return tv_helper_available(); }
-int app_is_tv(app_t *a) { return a && a->tv != NULL; }
+int app_tv_available(void)
+{
+    return tv_helper_available();
+}
+int app_is_tv(app_t *a)
+{
+    return a && a->tv != NULL;
+}
 
 static void tv_on_state(void *u, int st, const char *msg, int w, int h, int fps_x100, int wide)
 {
     app_t *a = u;
-    static const char *const defaults[] = { "Looking for the tuner...", "The tuner needs attention", "Starting the tuner...",
-                                            "No signal", "Streaming" };
-    if (st < 0 || st > 4)
-        st = 1;
+    static const char *const defaults[] = {"Looking for the tuner...", "The tuner needs attention",
+                                           "Starting the tuner...", "No signal", "Streaming"};
+    if (st < 0 || st > 4) st = 1;
     pthread_mutex_lock(&a->lock);
     a->state = (app_state_t)st;
     snprintf(a->status, sizeof(a->status), "%s", msg && msg[0] ? msg : defaults[st]);
@@ -1626,8 +1606,7 @@ static void tv_on_state(void *u, int st, const char *msg, int w, int h, int fps_
 static void tv_on_frame(void *u, const uint8_t *bgrx, int w, int h)
 {
     app_t *a = u;
-    if (!a->preview || w <= 0 || h <= 0 || w > 1280 || h > 720)
-        return;
+    if (!a->preview || w <= 0 || h <= 0 || w > 1280 || h > 720) return;
     pthread_mutex_lock(&a->frame_lock);
     a->fw = w, a->fh = h, a->hd = 0;
     memcpy(a->rgb, bgrx, (size_t)w * h * 4);
@@ -1638,11 +1617,10 @@ static void tv_on_frame(void *u, const uint8_t *bgrx, int w, int h)
 static void tv_on_levels(void *u, float l, float r)
 {
     app_t *a = u;
-    float db[2] = { l, r };
+    float db[2] = {l, r};
     for (int c = 0; c < 2; c++) {
         int p = (int)(32768.0 * pow(10.0, db[c] / 20.0));
-        if (p > 32767)
-            p = 32767;
+        if (p > 32767) p = 32767;
         int cur = __atomic_load_n(&a->peak[c], __ATOMIC_RELAXED);
         while (p > cur && !__atomic_compare_exchange_n(&a->peak[c], &cur, p, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED))
             ;
@@ -1652,9 +1630,8 @@ static void tv_on_levels(void *u, float l, float r)
 static void tv_on_audio(void *u, const int16_t *pcm, int frames)
 {
     app_t *a = u;
-    volatile int unused[2] = { 0, 0 }; /* the meters follow the helper's level messages */
-    if (frames > a->tv_chunk)
-        a->tv_chunk = frames;
+    volatile int unused[2] = {0, 0}; /* the meters follow the helper's level messages */
+    if (frames > a->tv_chunk) a->tv_chunk = frames;
     monitor_ring_write(&a->ring, pcm, frames, unused);
 }
 
@@ -1688,8 +1665,7 @@ static void tv_on_done(void *u, int ok, const char *path, const char *err, int f
         fprintf(stderr, APP_NAME ": %s\n", a->tv_err);
     }
     pthread_mutex_unlock(&a->lock);
-    if (!was_pending && done)
-        done(user, ok, shown);
+    if (!was_pending && done) done(user, ok, shown);
 }
 
 static void tv_on_progress(void *u, double sec, uint64_t bytes)
@@ -1702,11 +1678,9 @@ static void tv_on_progress(void *u, double sec, uint64_t bytes)
 
 app_t *app_start_tv(void)
 {
-    if (!tv_helper_available())
-        return NULL;
+    if (!tv_helper_available()) return NULL;
     app_t *a = calloc(1, sizeof(*a));
-    if (!a)
-        return NULL;
+    if (!a) return NULL;
     for (int i = 0; i < 5; i++)
         a->pic[i] = -1;
     pthread_mutex_init(&a->lock, NULL);
@@ -1734,10 +1708,10 @@ app_t *app_start_tv(void)
     snprintf(a->status, sizeof(a->status), "Looking for the tuner...");
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
     a->out = sa_output_start(AUDIO_RATE, output_cb, a);
-    if (!a->out)
-        snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
+    if (!a->out) snprintf(a->problem, sizeof(a->problem), "No audio output device for monitoring");
 #endif
-    tv_events_t ev = { tv_on_state, tv_on_frame, tv_on_levels, tv_on_audio, tv_on_started, tv_on_done, tv_on_progress, a };
+    tv_events_t ev = {tv_on_state,   tv_on_frame, tv_on_levels,   tv_on_audio,
+                      tv_on_started, tv_on_done,  tv_on_progress, a};
     a->tv = tv_open(&ev);
     if (!a->tv) {
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
@@ -1755,8 +1729,7 @@ void app_tv_command(app_t *a, const char *fmt, ...)
 {
     char line[600];
     va_list ap;
-    if (!a || !a->tv)
-        return;
+    if (!a || !a->tv) return;
     va_start(ap, fmt);
     vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
@@ -1836,8 +1809,7 @@ static void png_chunk(FILE *f, const char *type, const uint8_t *data, uint32_t l
     be32(h, len);
     memcpy(h + 4, type, 4);
     fwrite(h, 1, 8, f);
-    if (len)
-        fwrite(data, 1, len, f);
+    if (len) fwrite(data, 1, len, f);
     uint32_t c = crc32_update(crc32_update(0, (const uint8_t *)type, 4), data, len);
     be32(h, c);
     fwrite(h, 1, 4, f);
@@ -1846,8 +1818,7 @@ static void png_chunk(FILE *f, const char *type, const uint8_t *data, uint32_t l
 static int write_png(const char *path, const uint8_t *rgb, int w, int h)
 {
     FILE *f = app_fopen(path, "wb");
-    if (!f)
-        return -1;
+    if (!f) return -1;
     fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
     uint8_t ihdr[13];
     be32(ihdr, (uint32_t)w);
@@ -1918,8 +1889,7 @@ int app_snapshot(app_t *a, const char *folder, char *path, int pathlen, char *er
             double fx = (x + 0.5) * w / ow - 0.5;
             int x0 = fx < 0 ? 0 : (int)fx, x1 = x0 + 1 < w ? x0 + 1 : x0;
             double t = fx - x0;
-            if (t < 0)
-                t = 0;
+            if (t < 0) t = 0;
             for (int c = 0; c < 3; c++) {
                 int sh = 16 - 8 * c;
                 double v = ((row[x0] >> sh) & 0xff) * (1 - t) + ((row[x1] >> sh) & 0xff) * t;
@@ -1930,8 +1900,7 @@ int app_snapshot(app_t *a, const char *folder, char *path, int pathlen, char *er
     make_dir(folder);
     app_timestamped_path(folder, "png", path, pathlen);
     int r = write_png(path, dst, ow, oh);
-    if (r)
-        snprintf(err, (size_t)errlen, "Cannot write %s", path);
+    if (r) snprintf(err, (size_t)errlen, "Cannot write %s", path);
     free(src);
     free(dst);
     return r;

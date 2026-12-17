@@ -6,7 +6,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 
-#define OUT_BUFS 6
+#define OUT_BUFS   6
 #define OUT_FRAMES 480 /* 10 ms at 48 kHz */
 
 struct sa_output {
@@ -28,8 +28,7 @@ static void *playback_thread(void *arg)
     while (!out->quit) {
         for (int i = 0; i < OUT_BUFS; i++) {
             WAVEHDR *h = &out->hdr[i];
-            if (h->dwUser && !(h->dwFlags & WHDR_DONE))
-                continue; /* still queued */
+            if (h->dwUser && !(h->dwFlags & WHDR_DONE)) continue; /* still queued */
             out->cb(out->buf[i], out->frames, out->user);
             h->dwUser = 1;
             h->dwFlags &= ~WHDR_DONE;
@@ -43,14 +42,12 @@ static void *playback_thread(void *arg)
 sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
 {
     sa_output_t *out = calloc(1, sizeof(*out));
-    if (!out)
-        return NULL;
-    WAVEFORMATEX wf = { WAVE_FORMAT_PCM, 2, (DWORD)rate, (DWORD)rate * 4, 4, 16, 0 };
+    if (!out) return NULL;
+    WAVEFORMATEX wf = {WAVE_FORMAT_PCM, 2, (DWORD)rate, (DWORD)rate * 4, 4, 16, 0};
     out->event = CreateEventW(NULL, FALSE, FALSE, NULL);
     if (!out->event ||
         waveOutOpen(&out->wo, WAVE_MAPPER, &wf, (DWORD_PTR)out->event, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
-        if (out->event)
-            CloseHandle(out->event);
+        if (out->event) CloseHandle(out->event);
         free(out);
         return NULL;
     }
@@ -72,8 +69,7 @@ sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
 
 void sa_output_stop(sa_output_t *out)
 {
-    if (!out)
-        return;
+    if (!out) return;
     if (out->thread_started) {
         out->quit = 1;
         SetEvent(out->event);

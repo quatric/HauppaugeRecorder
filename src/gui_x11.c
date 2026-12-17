@@ -32,65 +32,105 @@ typedef struct _XDisplay Display;
 typedef unsigned long XID, Window, Atom, Pixmap, Font;
 typedef struct _XGC *GC;
 
-typedef struct { int type; unsigned long serial; int send_event; Display *display; Window window; } XAnyEvent;
 typedef struct {
-    int type; unsigned long serial; int send_event; Display *display; Window window, root, subwindow;
-    unsigned long time; int x, y, x_root, y_root; unsigned int state, keycode; int same_screen;
+    int type;
+    unsigned long serial;
+    int send_event;
+    Display *display;
+    Window window;
+} XAnyEvent;
+typedef struct {
+    int type;
+    unsigned long serial;
+    int send_event;
+    Display *display;
+    Window window, root, subwindow;
+    unsigned long time;
+    int x, y, x_root, y_root;
+    unsigned int state, keycode;
+    int same_screen;
 } XKeyEvent;
 typedef XKeyEvent XButtonEvent; /* keycode is the button number there */
 typedef struct {
-    int type; unsigned long serial; int send_event; Display *display; Window event, window;
-    int x, y, width, height, border_width; Window above; int override_redirect;
+    int type;
+    unsigned long serial;
+    int send_event;
+    Display *display;
+    Window event, window;
+    int x, y, width, height, border_width;
+    Window above;
+    int override_redirect;
 } XConfigureEvent;
 typedef struct {
-    int type; unsigned long serial; int send_event; Display *display; Window window; Atom message_type;
-    int format; union { char b[20]; short s[10]; long l[5]; } data;
+    int type;
+    unsigned long serial;
+    int send_event;
+    Display *display;
+    Window window;
+    Atom message_type;
+    int format;
+    union
+    {
+        char b[20];
+        short s[10];
+        long l[5];
+    } data;
 } XClientMessageEvent;
-typedef union {
-    int type; XAnyEvent xany; XKeyEvent xkey; XButtonEvent xbutton; XConfigureEvent xconfigure;
-    XClientMessageEvent xclient; long pad[24];
+typedef union
+{
+    int type;
+    XAnyEvent xany;
+    XKeyEvent xkey;
+    XButtonEvent xbutton;
+    XConfigureEvent xconfigure;
+    XClientMessageEvent xclient;
+    long pad[24];
 } XEvent;
-typedef struct { int width, height, xoffset, format; char *data; } XImageHead;
+typedef struct {
+    int width, height, xoffset, format;
+    char *data;
+} XImageHead;
 
 enum { KeyPress = 2, ButtonPress = 4, Expose = 12, ConfigureNotify = 22, ClientMessage = 33, MapNotify = 19 };
 enum { KeyPressMask = 1, ButtonPressMask = 4, ExposureMask = 1 << 15, StructureNotifyMask = 1 << 17 };
 enum { SubstructureNotifyMask = 1 << 19, SubstructureRedirectMask = 1 << 20 };
 
-#define X_FUNCS(X) \
-    X(Display *, XOpenDisplay, (const char *)) \
-    X(int, XCloseDisplay, (Display *)) \
-    X(int, XDefaultScreen, (Display *)) \
-    X(Window, XRootWindow, (Display *, int)) \
-    X(int, XDefaultDepth, (Display *, int)) \
-    X(void *, XDefaultVisual, (Display *, int)) \
-    X(Window, XCreateSimpleWindow, (Display *, Window, int, int, unsigned, unsigned, unsigned, unsigned long, unsigned long)) \
-    X(int, XMapWindow, (Display *, Window)) \
-    X(int, XSelectInput, (Display *, Window, long)) \
-    X(int, XStoreName, (Display *, Window, const char *)) \
-    X(Atom, XInternAtom, (Display *, const char *, int)) \
-    X(int, XSetWMProtocols, (Display *, Window, Atom *, int)) \
-    X(int, XPending, (Display *)) \
-    X(int, XNextEvent, (Display *, XEvent *)) \
-    X(GC, XCreateGC, (Display *, XID, unsigned long, void *)) \
-    X(int, XSetForeground, (Display *, GC, unsigned long)) \
-    X(int, XSetFont, (Display *, GC, Font)) \
-    X(Font, XLoadFont, (Display *, const char *)) \
-    X(int, XFillRectangle, (Display *, XID, GC, int, int, unsigned, unsigned)) \
-    X(int, XDrawRectangle, (Display *, XID, GC, int, int, unsigned, unsigned)) \
-    X(int, XDrawString, (Display *, XID, GC, int, int, const char *, int)) \
-    X(Pixmap, XCreatePixmap, (Display *, XID, unsigned, unsigned, unsigned)) \
-    X(int, XFreePixmap, (Display *, Pixmap)) \
-    X(int, XCopyArea, (Display *, XID, XID, GC, int, int, unsigned, unsigned, int, int)) \
-    X(void *, XCreateImage, (Display *, void *, unsigned, int, int, char *, unsigned, unsigned, int, int)) \
-    X(int, XPutImage, (Display *, XID, GC, void *, int, int, int, int, unsigned, unsigned)) \
-    X(int, XFree, (void *)) \
-    X(int, XFlush, (Display *)) \
-    X(int, XConnectionNumber, (Display *)) \
-    X(unsigned long, XLookupKeysym, (XKeyEvent *, int)) \
-    X(int, XSendEvent, (Display *, Window, int, long, XEvent *)) \
-    X(int, XChangeProperty, (Display *, Window, Atom, Atom, int, int, const unsigned char *, int)) \
-    X(int, XResizeWindow, (Display *, Window, unsigned, unsigned)) \
-    X(int, XUnmapWindow, (Display *, Window)) \
+#define X_FUNCS(X)                                                                                                     \
+    X(Display *, XOpenDisplay, (const char *))                                                                         \
+    X(int, XCloseDisplay, (Display *))                                                                                 \
+    X(int, XDefaultScreen, (Display *))                                                                                \
+    X(Window, XRootWindow, (Display *, int))                                                                           \
+    X(int, XDefaultDepth, (Display *, int))                                                                            \
+    X(void *, XDefaultVisual, (Display *, int))                                                                        \
+    X(Window, XCreateSimpleWindow,                                                                                     \
+      (Display *, Window, int, int, unsigned, unsigned, unsigned, unsigned long, unsigned long))                       \
+    X(int, XMapWindow, (Display *, Window))                                                                            \
+    X(int, XSelectInput, (Display *, Window, long))                                                                    \
+    X(int, XStoreName, (Display *, Window, const char *))                                                              \
+    X(Atom, XInternAtom, (Display *, const char *, int))                                                               \
+    X(int, XSetWMProtocols, (Display *, Window, Atom *, int))                                                          \
+    X(int, XPending, (Display *))                                                                                      \
+    X(int, XNextEvent, (Display *, XEvent *))                                                                          \
+    X(GC, XCreateGC, (Display *, XID, unsigned long, void *))                                                          \
+    X(int, XSetForeground, (Display *, GC, unsigned long))                                                             \
+    X(int, XSetFont, (Display *, GC, Font))                                                                            \
+    X(Font, XLoadFont, (Display *, const char *))                                                                      \
+    X(int, XFillRectangle, (Display *, XID, GC, int, int, unsigned, unsigned))                                         \
+    X(int, XDrawRectangle, (Display *, XID, GC, int, int, unsigned, unsigned))                                         \
+    X(int, XDrawString, (Display *, XID, GC, int, int, const char *, int))                                             \
+    X(Pixmap, XCreatePixmap, (Display *, XID, unsigned, unsigned, unsigned))                                           \
+    X(int, XFreePixmap, (Display *, Pixmap))                                                                           \
+    X(int, XCopyArea, (Display *, XID, XID, GC, int, int, unsigned, unsigned, int, int))                               \
+    X(void *, XCreateImage, (Display *, void *, unsigned, int, int, char *, unsigned, unsigned, int, int))             \
+    X(int, XPutImage, (Display *, XID, GC, void *, int, int, int, int, unsigned, unsigned))                            \
+    X(int, XFree, (void *))                                                                                            \
+    X(int, XFlush, (Display *))                                                                                        \
+    X(int, XConnectionNumber, (Display *))                                                                             \
+    X(unsigned long, XLookupKeysym, (XKeyEvent *, int))                                                                \
+    X(int, XSendEvent, (Display *, Window, int, long, XEvent *))                                                       \
+    X(int, XChangeProperty, (Display *, Window, Atom, Atom, int, int, const unsigned char *, int))                     \
+    X(int, XResizeWindow, (Display *, Window, unsigned, unsigned))                                                     \
+    X(int, XUnmapWindow, (Display *, Window))                                                                          \
     X(int, XSync, (Display *, int))
 
 #define DECL(ret, name, args) static ret(*p_##name) args;
@@ -100,13 +140,10 @@ X_FUNCS(DECL)
 static int load_x11(void)
 {
     void *h = dlopen("libX11.so.6", RTLD_NOW);
-    if (!h)
-        h = dlopen("libX11.so", RTLD_NOW);
-    if (!h)
-        return -1;
-#define LOADF(ret, name, args) \
-    if (!(*(void **)&p_##name = dlsym(h, #name))) \
-        return -1;
+    if (!h) h = dlopen("libX11.so", RTLD_NOW);
+    if (!h) return -1;
+#define LOADF(ret, name, args)                                                                                         \
+    if (!(*(void **)&p_##name = dlsym(h, #name))) return -1;
     X_FUNCS(LOADF)
 #undef LOADF
     return 0;
@@ -114,7 +151,7 @@ static int load_x11(void)
 
 /* ---- state ---- */
 
-#define BAR_H 64
+#define BAR_H   64
 #define MAX_BTN 24
 enum { XK_Escape = 0xff1b, XK_F11 = 0xffc8, XK_Return = 0xff0d };
 
@@ -140,7 +177,9 @@ static struct {
     char status[600];
     unsigned long status_until; /* a message from an action stays until then; after it the engine's own status shows */
     double level[2];
-    struct { int x, y, w, h; } btn[MAX_BTN];
+    struct {
+        int x, y, w, h;
+    } btn[MAX_BTN];
     int nbtn;
     Atom wm_delete, wm_state, wm_fullscreen;
     pthread_mutex_t mu;
@@ -149,7 +188,7 @@ static struct {
     char done_path[1100];
     unsigned long last_click;
     APP_FIELDS
-} G = { .preview = 1, .monitor = 1, .mu = PTHREAD_MUTEX_INITIALIZER };
+} G = {.preview = 1, .monitor = 1, .mu = PTHREAD_MUTEX_INITIALIZER};
 
 static unsigned long now_ms(void)
 {
@@ -182,8 +221,7 @@ static void spawn(const char *a, const char *b, const char *c)
         if (nul >= 0) {
             dup2(nul, 1);
             dup2(nul, 2);
-            if (nul > 2)
-                close(nul);
+            if (nul > 2) close(nul);
         }
         execlp(a, a, b, c, (char *)NULL);
         _exit(127);
@@ -200,14 +238,11 @@ static void open_folder(void)
 static int dialog_line(const char *cmd, char *out, size_t len)
 {
     FILE *p = popen(cmd, "r");
-    if (!p)
-        return -1;
+    if (!p) return -1;
     int got = fgets(out, (int)len, p) != NULL;
-    if (got)
-        out[strcspn(out, "\r\n")] = 0;
+    if (got) out[strcspn(out, "\r\n")] = 0;
     int st = pclose(p);
-    if (WIFEXITED(st) && WEXITSTATUS(st) == 127)
-        return -1;
+    if (WIFEXITED(st) && WEXITSTATUS(st) == 127) return -1;
     return got && out[0] ? 1 : 0;
 }
 
@@ -232,16 +267,15 @@ static void choose_folder(void)
 static int ask_number(const char *title, const char *prompt, double *v, double lo, double hi)
 {
     char cmd[700], out[100] = "";
-    snprintf(cmd, sizeof(cmd), "zenity --entry --title='%s' --text='%s' --entry-text='%g' 2>/dev/null", title, prompt, *v);
+    snprintf(cmd, sizeof(cmd), "zenity --entry --title='%s' --text='%s' --entry-text='%g' 2>/dev/null", title, prompt,
+             *v);
     int r = dialog_line(cmd, out, sizeof(out));
     if (r < 0) {
         snprintf(cmd, sizeof(cmd), "kdialog --title '%s' --inputbox '%s' '%g' 2>/dev/null", title, prompt, *v);
         r = dialog_line(cmd, out, sizeof(out));
     }
-    if (r < 0)
-        set_status("Install zenity or kdialog to type a bitrate");
-    if (r <= 0)
-        return 0;
+    if (r < 0) set_status("Install zenity or kdialog to type a bitrate");
+    if (r <= 0) return 0;
     double x = strtod(out, NULL);
     *v = x < lo ? lo : x > hi ? hi : x;
     return 1;
@@ -288,14 +322,16 @@ static void next_stop_preset(void)
 {
     int i;
     for (i = 0; i < APP_STOP_AFTERS; i++)
-        if (app_stop_after_minutes[i] > G.stop_min)
-            break;
+        if (app_stop_after_minutes[i] > G.stop_min) break;
     set_stop_min(i < APP_STOP_AFTERS ? app_stop_after_minutes[i] : 0);
 }
 
 /* ---- drawing ---- */
 
-static unsigned long rgb(int r, int g, int b) { return ((unsigned long)r << 16) | (g << 8) | b; }
+static unsigned long rgb(int r, int g, int b)
+{
+    return ((unsigned long)r << 16) | (g << 8) | b;
+}
 
 static void text(XID d, int x, int y, const char *s, unsigned long col)
 {
@@ -303,7 +339,10 @@ static void text(XID d, int x, int y, const char *s, unsigned long col)
     p_XDrawString(G.dpy, d, G.gc, x, y, s, (int)strlen(s));
 }
 
-static int area_h(void) { return G.fullscreen ? G.h : G.h - BAR_H; }
+static int area_h(void)
+{
+    return G.fullscreen ? G.h : G.h - BAR_H;
+}
 
 static double picture_aspect(void); /* the app's: 4:3, 16:9 */
 
@@ -323,8 +362,7 @@ static void picture_rect(int *x, int *y, int *w, int *h)
 
 static void draw_picture(void)
 {
-    if (G.w < 2 || area_h() < 2)
-        return;
+    if (G.w < 2 || area_h() < 2) return;
     if (!G.scaled || G.sw != G.w || G.sh != area_h()) {
         if (G.img) {
             ((XImageHead *)G.img)->data = NULL;
@@ -335,13 +373,11 @@ static void draw_picture(void)
         G.sw = G.w;
         G.sh = area_h();
         G.scaled = calloc((size_t)G.sw * G.sh, 4);
-        if (!G.scaled)
-            return;
+        if (!G.scaled) return;
         G.img = p_XCreateImage(G.dpy, G.visual, (unsigned)G.depth, 2, 0, (char *)G.scaled, (unsigned)G.sw,
                                (unsigned)G.sh, 32, 0);
     }
-    if (!G.img)
-        return;
+    if (!G.img) return;
     memset(G.scaled, 0, (size_t)G.sw * G.sh * 4);
     int px, py, pw, ph;
     picture_rect(&px, &py, &pw, &ph);
@@ -366,11 +402,9 @@ static void draw_picture(void)
 /* Buttons are numbered in the order they are drawn: id i is the i'th button() call of draw_bar. */
 static void button(Pixmap d, int i, int x, int y, int w, const char *label, int on, int enabled)
 {
-    if (i >= MAX_BTN)
-        return;
+    if (i >= MAX_BTN) return;
     G.btn[i].x = x, G.btn[i].y = y, G.btn[i].w = enabled ? w : 0, G.btn[i].h = 24; /* a disabled one takes no clicks */
-    if (i >= G.nbtn)
-        G.nbtn = i + 1;
+    if (i >= G.nbtn) G.nbtn = i + 1;
     p_XSetForeground(G.dpy, G.gc, on ? rgb(70, 110, 170) : rgb(70, 70, 76));
     p_XFillRectangle(G.dpy, d, G.gc, x, y, (unsigned)w, 24);
     p_XSetForeground(G.dpy, G.gc, rgb(110, 110, 118));
@@ -384,8 +418,7 @@ static void meter(Pixmap d, int x, int y, int w, double lv)
     p_XSetForeground(G.dpy, G.gc, rgb(20, 20, 22));
     p_XFillRectangle(G.dpy, d, G.gc, x, y, (unsigned)w, 8);
     int fill = (int)(lv / 60.0 * w);
-    if (fill > w)
-        fill = w;
+    if (fill > w) fill = w;
     for (int i = 0; i < fill; i += 3) {
         double f = (double)i / w;
         p_XSetForeground(G.dpy, G.gc, f > 0.92 ? rgb(220, 60, 50) : f > 0.75 ? rgb(230, 190, 60) : rgb(70, 200, 90));
@@ -397,8 +430,7 @@ static void meter(Pixmap d, int x, int y, int w, double lv)
 static Pixmap bar_begin(void)
 {
     if (!G.bar || G.bar_w != G.w) {
-        if (G.bar)
-            p_XFreePixmap(G.dpy, G.bar);
+        if (G.bar) p_XFreePixmap(G.dpy, G.bar);
         G.bar = p_XCreatePixmap(G.dpy, G.wnd, (unsigned)G.w, BAR_H, (unsigned)G.depth);
         G.bar_w = G.w;
     }
@@ -415,8 +447,7 @@ static void bar_end(Pixmap d, int rec, int sx)
     text(d, G.w - 62, 22, buf, rec ? rgb(240, 90, 80) : rgb(200, 200, 200));
     snprintf(buf, sizeof(buf), "%s", G.status);
     int maxc = (G.w - sx - 6) / 6;
-    if (maxc > 0 && (int)strlen(buf) > maxc)
-        buf[maxc] = 0;
+    if (maxc > 0 && (int)strlen(buf) > maxc) buf[maxc] = 0;
     text(d, sx, 50, buf, rgb(200, 200, 200));
     p_XCopyArea(G.dpy, d, G.wnd, G.gc, 0, 0, (unsigned)G.w, BAR_H, 0, G.h - BAR_H);
     G.dirty_bar = 0;
@@ -430,11 +461,10 @@ static void tick_levels(void)
         double v = db[c] + 60, decayed = G.level[c] - 1.5;
         G.level[c] = v > decayed ? v : decayed < 0 ? 0 : decayed;
     }
-    if (!G.fullscreen)
-        G.dirty_bar = 1;
+    if (!G.fullscreen) G.dirty_bar = 1;
 }
 
-static void press(int b); /* the app's */
+static void press(int b);         /* the app's */
 static void key(unsigned long k); /* the app's keys, besides the common ones below */
 
 static void handle(XEvent *e)
@@ -449,8 +479,7 @@ static void handle(XEvent *e)
         G.dirty_picture = G.dirty_bar = 1;
         break;
     case ClientMessage:
-        if ((Atom)e->xclient.data.l[0] == G.wm_delete)
-            G.finishing = -1; /* quit */
+        if ((Atom)e->xclient.data.l[0] == G.wm_delete) G.finishing = -1; /* quit */
         break;
     case KeyPress: {
         unsigned long k = p_XLookupKeysym(&e->xkey, 0);
@@ -468,8 +497,7 @@ static void handle(XEvent *e)
     }
     case ButtonPress: {
         int x = e->xbutton.x, y = e->xbutton.y - (G.h - BAR_H);
-        if (e->xbutton.keycode != 1)
-            break;
+        if (e->xbutton.keycode != 1) break;
         if (!G.fullscreen && y >= 0) {
             for (int i = 0; i < G.nbtn; i++)
                 if (G.btn[i].w && x >= G.btn[i].x && x < G.btn[i].x + G.btn[i].w && y >= G.btn[i].y &&
@@ -477,8 +505,7 @@ static void handle(XEvent *e)
                     press(i);
         } else {
             unsigned long t = now_ms();
-            if (t - G.last_click < 400)
-                toggle_fullscreen();
+            if (t - G.last_click < 400) toggle_fullscreen();
             G.last_click = t;
         }
         break;
@@ -514,16 +541,15 @@ static int open_window(void)
 static int ask_update(const char *text)
 {
     char cmd[600];
-    snprintf(cmd, sizeof(cmd),
-             "zenity --question --title='Update available' --text='%s' --ok-label='Update Now' --cancel-label='Not Now' 2>/dev/null",
-             text);
+    snprintf(
+        cmd, sizeof(cmd),
+        "zenity --question --title='Update available' --text='%s' --ok-label='Update Now' --cancel-label='Not Now' 2>/dev/null",
+        text);
     int r = upd_run(cmd);
-    if (r != -1 && WIFEXITED(r) && WEXITSTATUS(r) != 127)
-        return WEXITSTATUS(r) == 0;
+    if (r != -1 && WIFEXITED(r) && WEXITSTATUS(r) != 127) return WEXITSTATUS(r) == 0;
     snprintf(cmd, sizeof(cmd), "kdialog --title 'Update available' --yesno '%s' 2>/dev/null", text);
     r = upd_run(cmd);
-    if (r != -1 && WIFEXITED(r) && WEXITSTATUS(r) != 127)
-        return WEXITSTATUS(r) == 0;
+    if (r != -1 && WIFEXITED(r) && WEXITSTATUS(r) != 127) return WEXITSTATUS(r) == 0;
     return -1;
 }
 
@@ -532,10 +558,10 @@ static void *update_thread(void *unused)
     (void)unused;
     upd_t u;
     char text[300], err[300], page[200];
-    if (!upd_check(APP_NAME, &u))
-        return NULL;
+    if (!upd_check(APP_NAME, &u)) return NULL;
     upd_page(&u, page, sizeof(page));
-    snprintf(text, sizeof(text), "%s %s is out (you have v%s). Update now? It downloads in the background and %s restarts when it is done.",
+    snprintf(text, sizeof(text),
+             "%s %s is out (you have v%s). Update now? It downloads in the background and %s restarts when it is done.",
              u.app, u.tag, upd_version(), u.app);
     int yes = ask_update(text);
     if (yes < 0) {
@@ -553,10 +579,27 @@ static void *update_thread(void *unused)
 
 /* ---- the HD PVR's controls ---- */
 
-enum { B_RECORD, B_SNAP, B_INPUT, B_AUDIO, B_QUALITY, B_PAL, B_WIDE, B_PREVIEW, B_MONITOR, B_VOLUME, B_X264, B_STOPAFTER,
-       B_FOLDER, B_OPEN };
+enum {
+    B_RECORD,
+    B_SNAP,
+    B_INPUT,
+    B_AUDIO,
+    B_QUALITY,
+    B_PAL,
+    B_WIDE,
+    B_PREVIEW,
+    B_MONITOR,
+    B_VOLUME,
+    B_X264,
+    B_STOPAFTER,
+    B_FOLDER,
+    B_OPEN
+};
 
-static double picture_aspect(void) { return app_aspect(G.app); }
+static double picture_aspect(void)
+{
+    return app_aspect(G.app);
+}
 
 static int custom_kbps(void)
 {
@@ -585,8 +628,7 @@ static void source_changed(void)
 
 static void toggle_record(void)
 {
-    if (G.finishing)
-        return;
+    if (G.finishing) return;
     if (app_is_recording(G.app)) {
         G.finishing = 1;
         set_status("Finishing the file...");
@@ -618,8 +660,12 @@ static void press(int b)
 {
     int rec = app_is_recording(G.app) || G.finishing;
     switch (b) {
-    case B_RECORD: toggle_record(); break;
-    case B_SNAP: snapshot(); break;
+    case B_RECORD:
+        toggle_record();
+        break;
+    case B_SNAP:
+        snapshot();
+        break;
     case B_INPUT:
         if (!rec) {
             G.input = (G.input + 1) % 3;
@@ -633,12 +679,12 @@ static void press(int b)
         }
         break;
     case B_QUALITY:
-        if (rec)
-            break;
+        if (rec) break;
         G.quality = (G.quality + 1) % APP_QUALITIES;
         if (G.quality == APP_QUALITIES - 1) { /* custom: ask for the bitrate */
             double mbps = custom_kbps() / 1000.0;
-            if (ask_number("Custom video bitrate", "Average bitrate in Mbit/s (1 to 13.5, the HD PVR limit):", &mbps, 1, 13.5))
+            if (ask_number("Custom video bitrate", "Average bitrate in Mbit/s (1 to 13.5, the HD PVR limit):", &mbps, 1,
+                           13.5))
                 app_set_setting_int("custom_kbps", (int)(mbps * 1000 + 0.5));
             else
                 G.quality = 0; /* cancelled or no dialog tool */
@@ -679,12 +725,15 @@ static void press(int b)
         app_set_setting_int("x264_copy", !app_setting_int("x264_copy", 0));
         G.dirty_bar = 1;
         break;
-    case B_STOPAFTER: next_stop_preset(); break;
-    case B_FOLDER:
-        if (!rec)
-            choose_folder();
+    case B_STOPAFTER:
+        next_stop_preset();
         break;
-    case B_OPEN: open_folder(); break;
+    case B_FOLDER:
+        if (!rec) choose_folder();
+        break;
+    case B_OPEN:
+        open_folder();
+        break;
     }
     G.dirty_bar = 1;
 }
@@ -703,8 +752,7 @@ static void key(unsigned long k)
 
 static void draw_bar(void)
 {
-    if (G.fullscreen || G.w < 2)
-        return;
+    if (G.fullscreen || G.w < 2) return;
     Pixmap d = bar_begin();
     int rec = app_is_recording(G.app) || G.finishing, x = 8;
     char buf[200], ql[80];
@@ -742,7 +790,8 @@ static void draw_bar(void)
     snprintf(buf, sizeof(buf), "Stop: %s", sl);
     button(d, B_STOPAFTER, x, 36, 124, buf, G.stop_min > 0, 1);
     x += 130;
-    button(d, B_X264, x, 36, 100, app_setting_int("x264_copy", 0) ? "x264 copy: on" : "x264 copy", app_setting_int("x264_copy", 0), 1);
+    button(d, B_X264, x, 36, 100, app_setting_int("x264_copy", 0) ? "x264 copy: on" : "x264 copy",
+           app_setting_int("x264_copy", 0), 1);
     x += 106;
     button(d, B_FOLDER, x, 36, 70, "Folder...", 0, !rec);
     x += 76;
@@ -772,13 +821,11 @@ int main(void)
     signal(SIGCHLD, SIG_IGN);
     G.w = 1100;
     G.h = 620 + BAR_H;
-    if (open_window())
-        return 1;
+    if (open_window()) return 1;
     G.input = app_setting_int("input", 0) % 3;
     G.audio = app_setting_int("audio", 0) % 3;
     G.quality = app_setting_int("quality", 0);
-    if (G.quality < 0 || G.quality >= APP_QUALITIES)
-        G.quality = 0;
+    if (G.quality < 0 || G.quality >= APP_QUALITIES) G.quality = 0;
     G.pal = app_setting_int("pal", 0);
     G.wide = app_setting_int("widescreen", 0);
     G.preview = app_setting_int("preview", 1);
@@ -791,8 +838,7 @@ int main(void)
     G.stop_min = app_setting_int("stop_after_min", -1);
     if (G.stop_min < 0) /* an older version saved the position of a preset */
         G.stop_min = app_stop_after_from_index(app_setting_int("stop_after", 0));
-    if (G.stop_min > APP_STOP_AFTER_MAX)
-        G.stop_min = 0;
+    if (G.stop_min > APP_STOP_AFTER_MAX) G.stop_min = 0;
     app_set_stop_after_minutes(G.app, G.stop_min);
     app_set_widescreen(G.app, G.wide);
     app_set_preview(G.app, G.preview);
@@ -801,23 +847,20 @@ int main(void)
         char k[16];
         snprintf(k, sizeof(k), "picture%d", i);
         int v = app_setting_int(k, -1);
-        if (v >= 0)
-            app_set_picture(G.app, i, v);
+        if (v >= 0) app_set_picture(G.app, i, v);
     }
     app_setting_str("folder", G.folder, sizeof(G.folder), "");
-    if (!G.folder[0])
-        app_default_folder(G.folder, sizeof(G.folder));
+    if (!G.folder[0]) app_default_folder(G.folder, sizeof(G.folder));
     update_title();
     p_XMapWindow(G.dpy, G.wnd);
     p_XFlush(G.dpy);
     pthread_t upd;
-    if (pthread_create(&upd, NULL, update_thread, NULL) == 0)
-        pthread_detach(upd);
+    if (pthread_create(&upd, NULL, update_thread, NULL) == 0) pthread_detach(upd);
 
     int fd = p_XConnectionNumber(G.dpy);
     unsigned long last_ui = 0;
     for (;;) {
-        struct pollfd pf = { fd, POLLIN, 0 };
+        struct pollfd pf = {fd, POLLIN, 0};
         poll(&pf, 1, 15);
         while (p_XPending(G.dpy)) {
             XEvent e;
@@ -825,8 +868,7 @@ int main(void)
             handle(&e);
         }
         if (G.finishing == -1) {
-            if (app_is_recording(G.app))
-                set_status("Finishing the recording before quitting...");
+            if (app_is_recording(G.app)) set_status("Finishing the recording before quitting...");
             break;
         }
         int w, h;
@@ -838,8 +880,7 @@ int main(void)
             G.fh = h;
             update_title();
         }
-        if (G.frame && app_get_frame(G.app, G.frame, G.fw, G.fh, &G.seq))
-            G.dirty_picture = 1;
+        if (G.frame && app_get_frame(G.app, G.frame, G.fw, G.fh, &G.seq)) G.dirty_picture = 1;
         pthread_mutex_lock(&G.mu);
         if (G.done_flag) {
             G.done_flag = 0;
@@ -865,13 +906,10 @@ int main(void)
                     G.dirty_bar = 1;
                 }
             }
-            if (!G.finishing && app_stop_after_due(G.app))
-                toggle_record(); /* "Stop after" */
+            if (!G.finishing && app_stop_after_due(G.app)) toggle_record(); /* "Stop after" */
         }
-        if (G.dirty_picture)
-            draw_picture();
-        if (G.dirty_bar)
-            draw_bar();
+        if (G.dirty_picture) draw_picture();
+        if (G.dirty_bar) draw_bar();
         p_XFlush(G.dpy);
     }
     app_close(G.app); /* finishes a recording still in progress */

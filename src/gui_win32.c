@@ -29,10 +29,48 @@
 #include "hdpvr.h"
 
 enum {
-    ID_INPUT = 100, ID_PAL, ID_AUDIO, ID_WIDE, ID_PREVIEW, ID_X264, ID_QUALITY, ID_FOLDER, ID_RECORD, ID_MONITOR, ID_VOLUME, ID_TIME, ID_STATUS,
-    ID_METER_L, ID_METER_R, ID_LBL_INPUT, ID_LBL_AUDIO, ID_LBL_QUALITY, ID_LBL_SAVE, ID_LBL_L, ID_LBL_R, ID_LBL_STOP, ID_STOPAFTER, ID_DEVICE, ID_TVSRC, ID_CHANNEL, ID_CABLE, ID_BITRATE, ID_LBL_CHAN, ID_LBL_MBPS,
-    IDM_RECORD = 200, IDM_SNAPSHOT, IDM_RCLICK_SNAP, IDM_CHOOSE_FOLDER, IDM_OPEN_FOLDER, IDM_EXIT, IDM_FULLSCREEN, IDM_ESCAPE, IDM_PICTURE,
-    TIMER_FRAME = 1, TIMER_UI = 2, TIMER_TV = 3,
+    ID_INPUT = 100,
+    ID_PAL,
+    ID_AUDIO,
+    ID_WIDE,
+    ID_PREVIEW,
+    ID_X264,
+    ID_QUALITY,
+    ID_FOLDER,
+    ID_RECORD,
+    ID_MONITOR,
+    ID_VOLUME,
+    ID_TIME,
+    ID_STATUS,
+    ID_METER_L,
+    ID_METER_R,
+    ID_LBL_INPUT,
+    ID_LBL_AUDIO,
+    ID_LBL_QUALITY,
+    ID_LBL_SAVE,
+    ID_LBL_L,
+    ID_LBL_R,
+    ID_LBL_STOP,
+    ID_STOPAFTER,
+    ID_DEVICE,
+    ID_TVSRC,
+    ID_CHANNEL,
+    ID_CABLE,
+    ID_BITRATE,
+    ID_LBL_CHAN,
+    ID_LBL_MBPS,
+    IDM_RECORD = 200,
+    IDM_SNAPSHOT,
+    IDM_RCLICK_SNAP,
+    IDM_CHOOSE_FOLDER,
+    IDM_OPEN_FOLDER,
+    IDM_EXIT,
+    IDM_FULLSCREEN,
+    IDM_ESCAPE,
+    IDM_PICTURE,
+    TIMER_FRAME = 1,
+    TIMER_UI = 2,
+    TIMER_TV = 3,
     WM_APP_RECDONE = WM_APP + 1,
 };
 #define NLABELS 9 /* 7 and 8: Channel, Mbit/s (WinTV) */
@@ -40,10 +78,11 @@ enum {
 static struct {
     HINSTANCE inst;
     HWND wnd, preview;
-    HWND input, pal, audio, wide, previewchk, x264chk, quality, folder_btn, record, monitor, volume, time, status, meter[2];
+    HWND input, pal, audio, wide, previewchk, x264chk, quality, folder_btn, record, monitor, volume, time, status,
+        meter[2];
     HWND labels[NLABELS];
     HWND stopafter, device, tvsrc, channel, cable, bitrate;
-    int tv;              /* 1: the WinTV tuner is the device, 0: the HD PVR */
+    int tv; /* 1: the WinTV tuner is the device, 0: the HD PVR */
     HFONT font, time_font, badge_font, msg_font;
     HBRUSH bar_brush;
     HMENU menu;
@@ -53,26 +92,28 @@ static struct {
     uint64_t seq;
     int w, h;
     char folder[1024];
-    int finishing, asked_driver, rclick_snap; /* right-click the picture saves a snapshot (View menu; not remembered, like the rest) */
+    int finishing, asked_driver,
+        rclick_snap; /* right-click the picture saves a snapshot (View menu; not remembered, like the rest) */
     double level[2];
     int fullscreen;
     WINDOWPLACEMENT placement;
-    char message[300];   /* "Saved ..." for a few seconds */
+    char message[300]; /* "Saved ..." for a few seconds */
     DWORD message_until;
 } G;
 
-static int S(int v) { return MulDiv(v, G.dpi, 96); }
+static int S(int v)
+{
+    return MulDiv(v, G.dpi, 96);
+}
 
 static void utf8_to_w(const char *s, wchar_t *w, int len)
 {
-    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, len))
-        w[0] = 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, len)) w[0] = 0;
 }
 
 static void w_to_utf8(const wchar_t *w, char *s, int len)
 {
-    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, s, len, NULL, NULL))
-        s[0] = 0;
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, s, len, NULL, NULL)) s[0] = 0;
 }
 
 static void set_text(HWND h, const char *utf8)
@@ -94,13 +135,18 @@ static const char *base_name(const char *path)
 {
     const char *b = path;
     for (const char *p = path; *p; p++)
-        if (*p == '\\' || *p == '/')
-            b = p + 1;
+        if (*p == '\\' || *p == '/') b = p + 1;
     return b;
 }
 
-static int sel(HWND combo) { return (int)SendMessageW(combo, CB_GETCURSEL, 0, 0); }
-static int checked(HWND b) { return SendMessageW(b, BM_GETCHECK, 0, 0) == BST_CHECKED; }
+static int sel(HWND combo)
+{
+    return (int)SendMessageW(combo, CB_GETCURSEL, 0, 0);
+}
+static int checked(HWND b)
+{
+    return SendMessageW(b, BM_GETCHECK, 0, 0) == BST_CHECKED;
+}
 
 static void update_folder_button(void)
 {
@@ -120,7 +166,7 @@ static RECT picture_rect(RECT c)
         h = ch;
         w = (int)(ch * ar);
     }
-    RECT r = { c.left + (cw - w) / 2, c.top + (ch - h) / 2, 0, 0 };
+    RECT r = {c.left + (cw - w) / 2, c.top + (ch - h) / 2, 0, 0};
     r.right = r.left + w;
     r.bottom = r.top + h;
     return r;
@@ -135,8 +181,7 @@ static LRESULT CALLBACK preview_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         SendMessageW(G.wnd, WM_COMMAND, IDM_FULLSCREEN, 0);
         return 0;
     case WM_RBUTTONUP:
-        if (G.rclick_snap)
-            SendMessageW(G.wnd, WM_COMMAND, IDM_SNAPSHOT, 0);
+        if (G.rclick_snap) SendMessageW(G.wnd, WM_COMMAND, IDM_SNAPSHOT, 0);
         return 0;
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -145,12 +190,14 @@ static LRESULT CALLBACK preview_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         GetClientRect(h, &c);
         r = picture_rect(c);
         HBRUSH black = GetStockObject(BLACK_BRUSH);
-        RECT bars[4] = { { c.left, c.top, c.right, r.top }, { c.left, r.bottom, c.right, c.bottom },
-                         { c.left, r.top, r.left, r.bottom }, { r.right, r.top, c.right, r.bottom } };
+        RECT bars[4] = {{c.left, c.top, c.right, r.top},
+                        {c.left, r.bottom, c.right, c.bottom},
+                        {c.left, r.top, r.left, r.bottom},
+                        {r.right, r.top, c.right, r.bottom}};
         for (int i = 0; i < 4; i++)
             FillRect(dc, &bars[i], black);
         if (G.frame && (!G.app || app_preview(G.app))) {
-            BITMAPINFO bi = { 0 };
+            BITMAPINFO bi = {0};
             bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
             bi.bmiHeader.biWidth = G.w;
             bi.bmiHeader.biHeight = -G.h; /* top-down */
@@ -181,9 +228,9 @@ static LRESULT CALLBACK preview_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             int s = (int)app_record_seconds(G.app);
             swprintf(badge, 64, L" \x25CF REC %02d:%02d:%02d ", s / 3600, s / 60 % 60, s % 60);
             HFONT old = SelectObject(dc, G.badge_font);
-            RECT tr = { 0, 0, 0, 0 };
+            RECT tr = {0, 0, 0, 0};
             DrawTextW(dc, badge, -1, &tr, DT_CALCRECT | DT_SINGLELINE);
-            RECT br = { r.left + S(10), r.top + S(10), r.left + S(10) + tr.right + S(8), r.top + S(10) + S(22) };
+            RECT br = {r.left + S(10), r.top + S(10), r.left + S(10) + tr.right + S(8), r.top + S(10) + S(22)};
             HBRUSH red = CreateSolidBrush(RGB(204, 13, 13));
             FillRect(dc, &br, red);
             DeleteObject(red);
@@ -210,7 +257,7 @@ static void draw_meter(DRAWITEMSTRUCT *d)
     double v = G.level[c] / 60.0; /* dBFS + 60 */
     int w = (int)((r.right - r.left) * v);
     COLORREF col = G.level[c] > 57 ? RGB(230, 50, 40) : G.level[c] > 48 ? RGB(240, 200, 40) : RGB(60, 200, 80);
-    RECT f = { r.left, r.top, r.left + w, r.bottom };
+    RECT f = {r.left, r.top, r.left + w, r.bottom};
     HBRUSH b = CreateSolidBrush(col);
     FillRect(d->hDC, &f, b);
     DeleteObject(b);
@@ -220,8 +267,8 @@ static void draw_meter(DRAWITEMSTRUCT *d)
 
 #define BAR_H 84
 
-static const char *const tv_source_names[3] = { "Tuner", "S-Video", "Composite" };
-static const char *const tv_source_ids[3] = { "tuner", "svideo", "composite" };
+static const char *const tv_source_names[3] = {"Tuner", "S-Video", "Composite"};
+static const char *const tv_source_ids[3] = {"tuner", "svideo", "composite"};
 
 static void layout(void)
 {
@@ -234,27 +281,29 @@ static void layout(void)
     int bar = S(BAR_H), y1 = c.bottom - bar + S(10), y2 = c.bottom - bar + S(46);
     MoveWindow(G.preview, 0, 0, c.right, c.bottom - bar, TRUE);
     int x = S(12), lh = S(20);
-    struct { HWND h; int w, dy, hh, gap; } hd_row[] = {
-        { G.device, 96, 0, 200, 10 },
-        { G.labels[0], 36, 3, 20, 4 },  { G.input, 90, 0, 200, 4 },    { G.pal, 44, 2, 20, 10 },
-        { G.labels[1], 38, 3, 20, 4 },  { G.audio, 78, 0, 200, 4 },    { G.wide, 90, 2, 20, 4 },
-        { G.previewchk, 70, 2, 20, 10 },  { G.x264chk, 84, 2, 20, 10 },
-        { G.labels[2], 46, 3, 20, 4 },  { G.quality, 136, 0, 200, 10 }, { G.labels[3], 50, 3, 20, 4 },
-        { G.folder_btn, 180, -1, 26, 6 },
-    }, tv_row[] = {
-        { G.device, 110, 0, 200, 12 },
-        { G.tvsrc, 84, 0, 200, 8 },
-        { G.labels[7], 52, 3, 20, 4 },  { G.channel, 40, 0, 22, 8 },   { G.cable, 54, 2, 20, 8 },
-        { G.pal, 40, 2, 20, 4 },        { G.wide, 90, 2, 20, 4 },      { G.previewchk, 66, 2, 20, 12 },
-        { G.labels[2], 46, 3, 20, 4 },  { G.quality, 124, 0, 200, 10 },
-        { G.labels[8], 50, 3, 20, 4 },  { G.bitrate, 40, 0, 22, 12 },  { G.folder_btn, 150, -1, 26, 6 },
-    };
+    struct {
+        HWND h;
+        int w, dy, hh, gap;
+    } hd_row[] =
+        {
+            {G.device, 96, 0, 200, 10},     {G.labels[0], 36, 3, 20, 4},   {G.input, 90, 0, 200, 4},
+            {G.pal, 44, 2, 20, 10},         {G.labels[1], 38, 3, 20, 4},   {G.audio, 78, 0, 200, 4},
+            {G.wide, 90, 2, 20, 4},         {G.previewchk, 70, 2, 20, 10}, {G.x264chk, 84, 2, 20, 10},
+            {G.labels[2], 46, 3, 20, 4},    {G.quality, 136, 0, 200, 10},  {G.labels[3], 50, 3, 20, 4},
+            {G.folder_btn, 180, -1, 26, 6},
+        },
+      tv_row[] = {
+          {G.device, 110, 0, 200, 12},    {G.tvsrc, 84, 0, 200, 8},      {G.labels[7], 52, 3, 20, 4},
+          {G.channel, 40, 0, 22, 8},      {G.cable, 54, 2, 20, 8},       {G.pal, 40, 2, 20, 4},
+          {G.wide, 90, 2, 20, 4},         {G.previewchk, 66, 2, 20, 12}, {G.labels[2], 46, 3, 20, 4},
+          {G.quality, 124, 0, 200, 10},   {G.labels[8], 50, 3, 20, 4},   {G.bitrate, 40, 0, 22, 12},
+          {G.folder_btn, 150, -1, 26, 6},
+      };
     {
         size_t n = G.tv ? sizeof(tv_row) / sizeof(tv_row[0]) : sizeof(hd_row) / sizeof(hd_row[0]);
         __typeof__(hd_row[0]) *row = G.tv ? tv_row : hd_row;
         for (size_t i = 0; i < n; i++) {
-            if (row[i].h == G.device && !app_tv_available())
-                continue; /* HD PVR only: nothing to choose */
+            if (row[i].h == G.device && !app_tv_available()) continue; /* HD PVR only: nothing to choose */
             int w = S(row[i].w);
             if (row[i].h == G.folder_btn) /* the last box takes what is left */
                 w = c.right - x - S(12) > S(90) ? c.right - x - S(12) : S(90);
@@ -285,8 +334,8 @@ static void layout(void)
 
 static HWND make(const wchar_t *cls, const wchar_t *text, DWORD style, int id)
 {
-    HWND h = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, G.wnd,
-                             (HMENU)(INT_PTR)id, G.inst, NULL);
+    HWND h = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, G.wnd, (HMENU)(INT_PTR)id,
+                             G.inst, NULL);
     SendMessageW(h, WM_SETFONT, (WPARAM)G.font, TRUE);
     return h;
 }
@@ -304,10 +353,10 @@ static HWND make_combo(int id, const char *const *names, int n)
 
 static void build_controls(void)
 {
-    G.preview = CreateWindowExW(0, L"HDPVRPreview", L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, G.wnd, NULL,
-                                G.inst, NULL);
+    G.preview =
+        CreateWindowExW(0, L"HDPVRPreview", L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, G.wnd, NULL, G.inst, NULL);
     {
-        static const char *const devs[2] = { "HD PVR", "WinTV tuner" };
+        static const char *const devs[2] = {"HD PVR", "WinTV tuner"};
         G.device = make_combo(ID_DEVICE, devs, 2);
         G.tvsrc = make_combo(ID_TVSRC, tv_source_names, 3);
         G.labels[7] = make(L"STATIC", L"Channel", 0, ID_LBL_CHAN);
@@ -355,7 +404,7 @@ static void build_controls(void)
 /* ---- picture adjustments: a small window of sliders (a Windows menu cannot hold them) ---- */
 
 static HWND pic_wnd, pic_track[5];
-static const wchar_t *const pic_names[5] = { L"Brightness", L"Contrast", L"Hue", L"Saturation", L"Sharpness" };
+static const wchar_t *const pic_names[5] = {L"Brightness", L"Contrast", L"Hue", L"Saturation", L"Sharpness"};
 
 static void pic_sync(void)
 {
@@ -368,8 +417,7 @@ static LRESULT CALLBACK pic_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_HSCROLL:
         for (int i = 0; i < 5; i++)
-            if ((HWND)lp == pic_track[i])
-                app_set_picture(G.app, i, (int)SendMessageW(pic_track[i], TBM_GETPOS, 0, 0));
+            if ((HWND)lp == pic_track[i]) app_set_picture(G.app, i, (int)SendMessageW(pic_track[i], TBM_GETPOS, 0, 0));
         return 0;
     case WM_COMMAND:
         if (LOWORD(wp) == IDOK) {
@@ -395,20 +443,22 @@ static void show_picture(void)
         return;
     }
     HINSTANCE inst = GetModuleHandleW(NULL);
-    RECT r = { 0, 0, S(360), S(5 * 34 + 50) };
+    RECT r = {0, 0, S(360), S(5 * 34 + 50)};
     AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU, FALSE);
-    pic_wnd = CreateWindowExW(WS_EX_TOOLWINDOW, L"HDPVRPicture", L"Picture Adjustments", WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
-                              CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, G.wnd, NULL, inst, NULL);
+    pic_wnd =
+        CreateWindowExW(WS_EX_TOOLWINDOW, L"HDPVRPicture", L"Picture Adjustments", WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
+                        CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, G.wnd, NULL, inst, NULL);
     for (int i = 0; i < 5; i++) {
-        HWND l = CreateWindowExW(0, L"STATIC", pic_names[i], WS_CHILD | WS_VISIBLE, S(10), S(12 + 34 * i), S(80), S(20), pic_wnd, NULL, inst, NULL);
-        pic_track[i] = CreateWindowExW(0, TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_NOTICKS, S(95), S(8 + 34 * i),
-                                       S(255), S(28), pic_wnd, NULL, inst, NULL);
+        HWND l = CreateWindowExW(0, L"STATIC", pic_names[i], WS_CHILD | WS_VISIBLE, S(10), S(12 + 34 * i), S(80), S(20),
+                                 pic_wnd, NULL, inst, NULL);
+        pic_track[i] = CreateWindowExW(0, TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_NOTICKS, S(95),
+                                       S(8 + 34 * i), S(255), S(28), pic_wnd, NULL, inst, NULL);
         SendMessageW(pic_track[i], TBM_SETRANGE, TRUE, MAKELPARAM(0, 255));
         SendMessageW(pic_track[i], TBM_SETPAGESIZE, 0, 16);
         SendMessageW(l, WM_SETFONT, (WPARAM)G.font, TRUE);
     }
-    HWND b = CreateWindowExW(0, L"BUTTON", L"Reset", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(270), S(5 * 34 + 12), S(80), S(26),
-                             pic_wnd, (HMENU)IDOK, inst, NULL);
+    HWND b = CreateWindowExW(0, L"BUTTON", L"Reset", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(270),
+                             S(5 * 34 + 12), S(80), S(26), pic_wnd, (HMENU)IDOK, inst, NULL);
     SendMessageW(b, WM_SETFONT, (WPARAM)G.font, TRUE);
     pic_sync();
 }
@@ -438,12 +488,11 @@ static void build_menu(void)
 
 static void choose_folder(void)
 {
-    static const GUID clsid = { 0xdc1c5a9c, 0xe88a, 0x4dde, { 0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7 } };
-    static const GUID iid = { 0xd57c7288, 0xd4ad, 0x4768, { 0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60 } };
-    static const GUID iid_item = { 0x43826d1e, 0xe718, 0x42ee, { 0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe } };
+    static const GUID clsid = {0xdc1c5a9c, 0xe88a, 0x4dde, {0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7}};
+    static const GUID iid = {0xd57c7288, 0xd4ad, 0x4768, {0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60}};
+    static const GUID iid_item = {0x43826d1e, 0xe718, 0x42ee, {0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe}};
     IFileOpenDialog *dlg = NULL;
-    if (FAILED(CoCreateInstance(&clsid, NULL, CLSCTX_INPROC_SERVER, &iid, (void **)&dlg)))
-        return;
+    if (FAILED(CoCreateInstance(&clsid, NULL, CLSCTX_INPROC_SERVER, &iid, (void **)&dlg))) return;
     DWORD opts = 0;
     IFileOpenDialog_GetOptions(dlg, &opts);
     IFileOpenDialog_SetOptions(dlg, opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
@@ -517,19 +566,16 @@ static void set_recording_ui(int recording)
 static void rec_done(void *user, int ok, const char *path)
 {
     (void)user;
-    if (!path)
-        path = "";
+    if (!path) path = "";
     size_t n = strlen(path) + 1;
     char *copy = malloc(n);
-    if (copy)
-        memcpy(copy, path, n);
+    if (copy) memcpy(copy, path, n);
     PostMessageW(G.wnd, WM_APP_RECDONE, (WPARAM)ok, (LPARAM)copy);
 }
 
 static void toggle_record(void)
 {
-    if (G.finishing)
-        return;
+    if (G.finishing) return;
     if (app_is_recording(G.app)) {
         G.finishing = 1;
         EnableWindow(G.record, FALSE);
@@ -560,15 +606,16 @@ static void snapshot(void)
 
 /* ---- the device: HD PVR or the WinTV tuner ---- */
 
-static const char *const tv_quality_names[4] = { "Low (3 Mbit/s)", "Medium (5 Mbit/s)", "High (7 Mbit/s)", "Best (9 Mbit/s)" };
-static const char *const tv_quality_ids[4] = { "low", "medium", "high", "best" };
+static const char *const tv_quality_names[4] = {"Low (3 Mbit/s)", "Medium (5 Mbit/s)", "High (7 Mbit/s)",
+                                                "Best (9 Mbit/s)"};
+static const char *const tv_quality_ids[4] = {"low", "medium", "high", "best"};
 
 /* shows the controls of the current device and fills the quality box */
 static void apply_mode_ui(void)
 {
     int tv = G.tv, have_dev = app_tv_available();
-    HWND hd_only[] = { G.input, G.audio, G.labels[0], G.labels[1], G.x264chk };
-    HWND tv_only[] = { G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7], G.labels[8] };
+    HWND hd_only[] = {G.input, G.audio, G.labels[0], G.labels[1], G.x264chk};
+    HWND tv_only[] = {G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7], G.labels[8]};
     for (size_t i = 0; i < sizeof(hd_only) / sizeof(hd_only[0]); i++)
         ShowWindow(hd_only[i], tv ? SW_HIDE : SW_SHOW);
     for (size_t i = 0; i < sizeof(tv_only) / sizeof(tv_only[0]); i++)
@@ -585,7 +632,8 @@ static void apply_mode_ui(void)
     int q = tv ? app_setting_int("tv_quality", 2) : app_setting_int("quality", 0);
     SendMessageW(G.quality, CB_SETCURSEL, q < 0 || q >= n ? 0 : q, 0);
     SendMessageW(G.pal, BM_SETCHECK, app_setting_int(tv ? "tv_pal" : "pal", 0) ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(G.wide, BM_SETCHECK, app_setting_int(tv ? "tv_widescreen" : "widescreen", 0) ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(G.wide, BM_SETCHECK,
+                 app_setting_int(tv ? "tv_widescreen" : "widescreen", 0) ? BST_CHECKED : BST_UNCHECKED, 0);
     if (tv) {
         int src = app_setting_int("tv_source", 0);
         SendMessageW(G.tvsrc, CB_SETCURSEL, src < 0 || src > 2 ? 0 : src, 0);
@@ -644,12 +692,10 @@ static void start_engine(int tv, int input, int audio, int quality, int pal)
 {
     int wide = app_setting_int(tv ? "tv_widescreen" : "widescreen", 0), monitor = app_setting_int("monitor", 1);
     int preview = app_setting_int("preview", 1);
-    if (G.app)
-        app_close(G.app);
+    if (G.app) app_close(G.app);
     G.app = NULL;
     G.tv = 0;
-    if (tv)
-        G.app = app_start_tv();
+    if (tv) G.app = app_start_tv();
     if (G.app)
         G.tv = 1;
     else
@@ -664,16 +710,14 @@ static void start_engine(int tv, int input, int audio, int quality, int pal)
     app_set_preview(G.app, preview);
     app_set_monitor(G.app, monitor);
     SendMessageW(G.volume, TBM_SETPOS, TRUE, app_volume(G.app));
-    if (G.tv)
-        tv_configure();
+    if (G.tv) tv_configure();
     app_set_stop_after_minutes(G.app, app_setting_int("stop_after_min", 0));
 }
 
 static void device_changed(void)
 {
     int tv = sel(G.device) == 1;
-    if (tv == G.tv || app_is_recording(G.app))
-        return;
+    if (tv == G.tv || app_is_recording(G.app)) return;
     app_set_setting_int("device", tv);
     start_engine(tv, app_setting_int("input", 0), app_setting_int("audio", 0), app_setting_int("quality", 0),
                  app_setting_int("pal", 0));
@@ -690,8 +734,7 @@ static void tv_typed(void)
 static void tv_apply_typed(void)
 {
     KillTimer(G.wnd, TIMER_TV);
-    if (!G.tv || app_is_recording(G.app))
-        return;
+    if (!G.tv || app_is_recording(G.app)) return;
     int ch = edit_int(G.channel, 0);
     if (ch >= 2 && ch <= 135) {
         app_set_setting_int("tv_channel", ch);
@@ -708,14 +751,17 @@ static void tv_apply_typed(void)
 
 /* ---- a small modal box asking for a number (the custom bitrate) ---- */
 
-static struct { HWND wnd, edit; int done, ok; wchar_t text[32]; } ask;
+static struct {
+    HWND wnd, edit;
+    int done, ok;
+    wchar_t text[32];
+} ask;
 
 static LRESULT CALLBACK ask_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_COMMAND && (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL)) {
         ask.ok = LOWORD(wp) == IDOK;
-        if (ask.ok)
-            GetWindowTextW(ask.edit, ask.text, 32);
+        if (ask.ok) GetWindowTextW(ask.edit, ask.text, 32);
         ask.done = 1;
         return 0;
     }
@@ -732,7 +778,7 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     static int registered;
     HINSTANCE inst = GetModuleHandleW(NULL);
     if (!registered) {
-        WNDCLASSEXW wc = { sizeof(wc) };
+        WNDCLASSEXW wc = {sizeof(wc)};
         wc.lpfnWndProc = ask_proc;
         wc.hInstance = inst;
         wc.hCursor = LoadCursor(NULL, IDC_ARROW);
@@ -750,11 +796,13 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     wchar_t cur[32];
     swprintf(cur, 32, L"%g", *v);
     HWND kid[4];
-    kid[0] = CreateWindowExW(0, L"STATIC", prompt, WS_CHILD | WS_VISIBLE, S(12), S(10), S(280), S(20), ask.wnd, NULL, inst, NULL);
-    ask.edit = kid[1] = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", cur, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-                                        S(12), S(34), S(280), S(24), ask.wnd, NULL, inst, NULL);
-    kid[2] = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(130), S(70), S(78),
-                             S(26), ask.wnd, (HMENU)(INT_PTR)IDOK, inst, NULL);
+    kid[0] = CreateWindowExW(0, L"STATIC", prompt, WS_CHILD | WS_VISIBLE, S(12), S(10), S(280), S(20), ask.wnd, NULL,
+                             inst, NULL);
+    ask.edit = kid[1] =
+        CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", cur, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12),
+                        S(34), S(280), S(24), ask.wnd, NULL, inst, NULL);
+    kid[2] = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(130), S(70),
+                             S(78), S(26), ask.wnd, (HMENU)(INT_PTR)IDOK, inst, NULL);
     kid[3] = CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP, S(214), S(70), S(78), S(26),
                              ask.wnd, (HMENU)(INT_PTR)IDCANCEL, inst, NULL);
     for (int i = 0; i < 4; i++)
@@ -773,8 +821,7 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     EnableWindow(parent, TRUE);
     DestroyWindow(ask.wnd);
     SetForegroundWindow(parent);
-    if (!ask.ok)
-        return 0;
+    if (!ask.ok) return 0;
     double x = wcstod(ask.text, NULL);
     *v = x < lo ? lo : x > hi ? hi : x;
     return 1;
@@ -798,7 +845,8 @@ static void source_changed(void)
     }
     if (sel(G.quality) == 3) { /* custom bitrate */
         double mbps = app_setting_int("custom_kbps", 8000) / 1000.0;
-        if (!ask_number(G.wnd, L"Custom video bitrate", L"Average bitrate in Mbit/s (1 to 13.5, the HD PVR's limit):", &mbps, 1, 13.5)) {
+        if (!ask_number(G.wnd, L"Custom video bitrate", L"Average bitrate in Mbit/s (1 to 13.5, the HD PVR's limit):",
+                        &mbps, 1, 13.5)) {
             SendMessageW(G.quality, CB_SETCURSEL, app_setting_int("quality", 0), 0); /* the saved choice */
             return;
         }
@@ -820,8 +868,8 @@ static void source_changed(void)
 /* after full screen: hide again what the current device does not use */
 static void apply_mode_ui_visibility(void)
 {
-    HWND hd_only[] = { G.input, G.audio, G.labels[0], G.labels[1], G.x264chk };
-    HWND tv_only[] = { G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7], G.labels[8] };
+    HWND hd_only[] = {G.input, G.audio, G.labels[0], G.labels[1], G.x264chk};
+    HWND tv_only[] = {G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7], G.labels[8]};
     for (size_t i = 0; i < sizeof(hd_only) / sizeof(hd_only[0]); i++)
         ShowWindow(hd_only[i], G.tv ? SW_HIDE : SW_SHOW);
     for (size_t i = 0; i < sizeof(tv_only) / sizeof(tv_only[0]); i++)
@@ -832,17 +880,17 @@ static void apply_mode_ui_visibility(void)
 static void toggle_fullscreen(void)
 {
     DWORD style = (DWORD)GetWindowLongW(G.wnd, GWL_STYLE);
-    HWND bar[] = { G.input, G.pal, G.audio, G.wide, G.previewchk, G.x264chk, G.quality, G.folder_btn, G.record, G.monitor, G.volume, G.time,
-                   G.status, G.meter[0], G.meter[1], G.labels[0], G.labels[1], G.labels[2], G.labels[3],
-                   G.labels[4], G.labels[5], G.labels[6], G.stopafter, G.device, G.tvsrc, G.channel, G.cable, G.bitrate, G.labels[7],
-                   G.labels[8] };
+    HWND bar[] = {G.input,     G.pal,        G.audio,     G.wide,      G.previewchk, G.x264chk,
+                  G.quality,   G.folder_btn, G.record,    G.monitor,   G.volume,     G.time,
+                  G.status,    G.meter[0],   G.meter[1],  G.labels[0], G.labels[1],  G.labels[2],
+                  G.labels[3], G.labels[4],  G.labels[5], G.labels[6], G.stopafter,  G.device,
+                  G.tvsrc,     G.channel,    G.cable,     G.bitrate,   G.labels[7],  G.labels[8]};
     G.fullscreen = !G.fullscreen;
     for (size_t i = 0; i < sizeof(bar) / sizeof(bar[0]); i++)
         ShowWindow(bar[i], G.fullscreen ? SW_HIDE : SW_SHOW);
-    if (!G.fullscreen)
-        apply_mode_ui_visibility();
+    if (!G.fullscreen) apply_mode_ui_visibility();
     if (G.fullscreen) {
-        MONITORINFO mi = { sizeof(mi) };
+        MONITORINFO mi = {sizeof(mi)};
         G.placement.length = sizeof(G.placement);
         GetWindowPlacement(G.wnd, &G.placement);
         GetMonitorInfoW(MonitorFromWindow(G.wnd, MONITOR_DEFAULTTONEAREST), &mi);
@@ -866,10 +914,9 @@ static void run_driver_installer(void)
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(NULL, exe, MAX_PATH);
     wchar_t *slash = wcsrchr(exe, L'\\');
-    if (slash)
-        slash[1] = 0;
+    if (slash) slash[1] = 0;
     wcscat(exe, L"hdpvr-driver.exe");
-    SHELLEXECUTEINFOW se = { sizeof(se) };
+    SHELLEXECUTEINFOW se = {sizeof(se)};
     se.fMask = SEE_MASK_NOCLOSEPROCESS;
     se.lpVerb = L"runas";
     se.lpFile = exe;
@@ -877,7 +924,8 @@ static void run_driver_installer(void)
     se.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&se) || !se.hProcess) {
         if (GetLastError() != ERROR_CANCELLED)
-            MessageBoxW(G.wnd, L"Could not start hdpvr-driver.exe. It should be in the same folder as HauppaugeRecorder.",
+            MessageBoxW(G.wnd,
+                        L"Could not start hdpvr-driver.exe. It should be in the same folder as HauppaugeRecorder.",
                         L"HD PVR driver", MB_ICONERROR);
         return;
     }
@@ -904,17 +952,15 @@ static void tick_ui(void)
         int s = (int)app_record_seconds(G.app);
         snprintf(t, sizeof(t), "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
         set_text(G.time, t);
-        if (!G.finishing && app_stop_after_due(G.app))
-            toggle_record(); /* "Stop after" */
+        if (!G.finishing && app_stop_after_due(G.app)) toggle_record(); /* "Stop after" */
         char full[800];
         snprintf(full, sizeof(full), "Recording %.1f MB \xe2\x80\x94 %s", app_record_bytes(G.app) / 1e6, status);
         set_text(G.status, full);
     } else {
-        if (!G.finishing)
-            set_text(G.time, "00:00:00");
+        if (!G.finishing) set_text(G.time, "00:00:00");
         set_text(G.status, G.finishing ? "Finishing the file\xe2\x80\xa6"
                            : G.message[0] && (int)(G.message_until - GetTickCount()) > 0 ? G.message
-                                                                                       : status);
+                                                                                         : status);
     }
 
     int w, h, fps;
@@ -923,9 +969,11 @@ static void tick_ui(void)
         if (G.tv) {
             int tvsrc = sel(G.tvsrc);
             if (tvsrc > 0 && tvsrc <= 2)
-                snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV %s, %d\xc3\x97%d", tv_source_names[tvsrc], w, h);
+                snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV %s, %d\xc3\x97%d", tv_source_names[tvsrc],
+                         w, h);
             else
-                snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV channel %d, %d\xc3\x97%d", edit_int(G.channel, 0), w, h);
+                snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 WinTV channel %d, %d\xc3\x97%d",
+                         edit_int(G.channel, 0), w, h);
         } else {
             int inp = sel(G.input);
             snprintf(title, sizeof(title), APP_NAME " \xe2\x80\x94 %s %d\xc3\x97%d",
@@ -995,10 +1043,8 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     }
     case WM_CTLCOLORSTATIC:
         for (int i = 0; i < NLABELS; i++)
-            if ((HWND)lp == G.labels[i])
-                SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
-        if ((HWND)lp == G.status)
-            SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
+            if ((HWND)lp == G.labels[i]) SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
+        if ((HWND)lp == G.status) SetTextColor((HDC)wp, GetSysColor(COLOR_GRAYTEXT));
         SetBkColor((HDC)wp, GetSysColor(COLOR_BTNFACE));
         return (LRESULT)G.bar_brush;
     case WM_DRAWITEM:
@@ -1015,8 +1061,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 G.h = hh;
                 G.seq = 0;
             }
-            if (G.frame && app_get_frame(G.app, G.frame, G.w, G.h, &G.seq))
-                InvalidateRect(G.preview, NULL, FALSE);
+            if (G.frame && app_get_frame(G.app, G.frame, G.w, G.h, &G.seq)) InvalidateRect(G.preview, NULL, FALSE);
         } else if (wp == TIMER_TV) {
             tv_apply_typed();
         } else {
@@ -1024,8 +1069,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     case WM_HSCROLL:
-        if ((HWND)lp == G.volume)
-            app_set_volume(G.app, (int)SendMessageW(G.volume, TBM_GETPOS, 0, 0));
+        if ((HWND)lp == G.volume) app_set_volume(G.app, (int)SendMessageW(G.volume, TBM_GETPOS, 0, 0));
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
@@ -1033,16 +1077,14 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case ID_TVSRC:
         case ID_AUDIO:
         case ID_QUALITY:
-            if (HIWORD(wp) == CBN_SELCHANGE)
-                source_changed();
+            if (HIWORD(wp) == CBN_SELCHANGE) source_changed();
             return 0;
         case ID_PAL:
         case ID_CABLE:
             source_changed();
             return 0;
         case ID_DEVICE:
-            if (HIWORD(wp) == CBN_SELCHANGE)
-                device_changed();
+            if (HIWORD(wp) == CBN_SELCHANGE) device_changed();
             return 0;
         case ID_CHANNEL:
         case ID_BITRATE:
@@ -1054,12 +1096,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case ID_STOPAFTER:
             if (HIWORD(wp) == CBN_SELCHANGE) { /* a preset */
                 int i = (int)SendMessageW(G.stopafter, CB_GETCURSEL, 0, 0);
-                if (i >= 0 && i < APP_STOP_AFTERS)
-                    stop_after_set(app_stop_after_minutes[i], 0);
+                if (i >= 0 && i < APP_STOP_AFTERS) stop_after_set(app_stop_after_minutes[i], 0);
             } else if (HIWORD(wp) == CBN_EDITCHANGE) { /* typing a time: counts as soon as it reads as one */
                 int mins = stop_after_typed();
-                if (mins >= 0)
-                    stop_after_set(mins, 0);
+                if (mins >= 0) stop_after_set(mins, 0);
             } else if (HIWORD(wp) == CBN_KILLFOCUS) { /* done typing: tidy the text */
                 int mins = stop_after_typed();
                 if (mins >= 0)
@@ -1093,8 +1133,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         }
         case ID_FOLDER:
         case IDM_CHOOSE_FOLDER:
-            if (!app_is_recording(G.app))
-                choose_folder();
+            if (!app_is_recording(G.app)) choose_folder();
             return 0;
         case ID_RECORD:
         case IDM_RECORD:
@@ -1114,8 +1153,7 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             toggle_fullscreen();
             return 0;
         case IDM_ESCAPE:
-            if (G.fullscreen)
-                toggle_fullscreen();
+            if (G.fullscreen) toggle_fullscreen();
             return 0;
         case IDM_PICTURE:
             show_picture();
@@ -1141,9 +1179,8 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_CLOSE:
-        if (app_is_recording(G.app) &&
-            MessageBoxW(h, L"Stop the recording and quit?", L"A recording is in progress",
-                        MB_ICONQUESTION | MB_OKCANCEL) != IDOK)
+        if (app_is_recording(G.app) && MessageBoxW(h, L"Stop the recording and quit?", L"A recording is in progress",
+                                                   MB_ICONQUESTION | MB_OKCANCEL) != IDOK)
             return 0;
         DestroyWindow(h);
         return 0;
@@ -1179,7 +1216,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     app_default_folder(def, sizeof(def));
     app_setting_str("folder", G.folder, sizeof(G.folder), def);
 
-    NONCLIENTMETRICSW ncm = { sizeof(ncm) };
+    NONCLIENTMETRICSW ncm = {sizeof(ncm)};
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
     G.font = CreateFontIndirectW(&ncm.lfMessageFont);
     LOGFONTW lf = ncm.lfMessageFont;
@@ -1196,7 +1233,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     G.msg_font = CreateFontIndirectW(&lf);
     G.bar_brush = GetSysColorBrush(COLOR_BTNFACE);
 
-    WNDCLASSEXW wc = { sizeof(wc) };
+    WNDCLASSEXW wc = {sizeof(wc)};
     wc.lpfnWndProc = preview_proc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
@@ -1215,23 +1252,20 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     wc.lpfnWndProc = pic_proc;
     wc.lpszClassName = L"HDPVRPicture";
     RegisterClassExW(&wc);
-    InitCommonControlsEx(&(INITCOMMONCONTROLSEX){ sizeof(INITCOMMONCONTROLSEX), ICC_BAR_CLASSES });
+    InitCommonControlsEx(&(INITCOMMONCONTROLSEX){sizeof(INITCOMMONCONTROLSEX), ICC_BAR_CLASSES});
 
-    RECT r = { 0, 0, S(960), S(540 + BAR_H) };
+    RECT r = {0, 0, S(960), S(540 + BAR_H)};
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, TRUE);
     {
         /* short screens: stay inside the work area, clear of the taskbar */
         RECT wa;
         if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0)) {
-            if (r.bottom - r.top > wa.bottom - wa.top)
-                r.bottom = r.top + (wa.bottom - wa.top);
-            if (r.right - r.left > wa.right - wa.left)
-                r.right = r.left + (wa.right - wa.left);
+            if (r.bottom - r.top > wa.bottom - wa.top) r.bottom = r.top + (wa.bottom - wa.top);
+            if (r.right - r.left > wa.right - wa.left) r.right = r.left + (wa.right - wa.left);
         }
     }
     G.wnd = CreateWindowExW(0, L"HDPVRCapture", L"HauppaugeRecorder", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
-                            CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, inst,
-                            NULL);
+                            CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL);
     build_menu();
     build_controls();
 
@@ -1261,8 +1295,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     update_enabled();
     layout();
 
-    ACCEL acc[] = { { FCONTROL | FVIRTKEY, 'R', IDM_RECORD }, { FCONTROL | FVIRTKEY, 'S', IDM_SNAPSHOT },
-                    { FVIRTKEY, VK_F11, IDM_FULLSCREEN }, { FVIRTKEY, VK_ESCAPE, IDM_ESCAPE } };
+    ACCEL acc[] = {{FCONTROL | FVIRTKEY, 'R', IDM_RECORD},
+                   {FCONTROL | FVIRTKEY, 'S', IDM_SNAPSHOT},
+                   {FVIRTKEY, VK_F11, IDM_FULLSCREEN},
+                   {FVIRTKEY, VK_ESCAPE, IDM_ESCAPE}};
     HACCEL accel = CreateAcceleratorTableW(acc, 4);
 
     ShowWindow(G.wnd, show);

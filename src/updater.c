@@ -22,24 +22,23 @@
 #define APP_VERSION "0.0.0-dev"
 #endif
 
-const char *upd_version(void) { return APP_VERSION; }
+const char *upd_version(void)
+{
+    return APP_VERSION;
+}
 
 /* "v1.2.3" or "1.2.3" into up to four numbers; 0 for anything else (so "0.0.0-dev" never updates). */
 static int parse_ver(const char *s, long v[4])
 {
     int n = 0;
     memset(v, 0, 4 * sizeof *v);
-    if (*s == 'v')
-        s++;
+    if (*s == 'v') s++;
     for (;;) {
         char *e;
-        if (!isdigit((unsigned char)*s))
-            return 0;
+        if (!isdigit((unsigned char)*s)) return 0;
         v[n++] = strtol(s, &e, 10);
-        if (*e == 0)
-            return 1;
-        if (*e != '.' || n == 4)
-            return 0;
+        if (*e == 0) return 1;
+        if (*e != '.' || n == 4) return 0;
         s = e + 1;
     }
 }
@@ -47,11 +46,9 @@ static int parse_ver(const char *s, long v[4])
 int upd_newer(const char *candidate, const char *current)
 {
     long a[4], b[4];
-    if (!parse_ver(candidate, a) || !parse_ver(current, b))
-        return 0;
+    if (!parse_ver(candidate, a) || !parse_ver(current, b)) return 0;
     for (int i = 0; i < 4; i++)
-        if (a[i] != b[i])
-            return a[i] > b[i];
+        if (a[i] != b[i]) return a[i] > b[i];
     return 0;
 }
 
@@ -63,13 +60,11 @@ int upd_tag_from_url(const char *url, char *tag, size_t n)
     long v[4];
     const char *p = strstr(url, key);
     size_t len = 0;
-    if (!p)
-        return 0;
+    if (!p) return 0;
     p += sizeof key - 1;
     while (p[len] && !isspace((unsigned char)p[len]) && p[len] != '?' && p[len] != '#')
         len++;
-    if (len == 0 || len >= n)
-        return 0;
+    if (len == 0 || len >= n) return 0;
     memcpy(tag, p, len);
     tag[len] = 0;
     return parse_ver(tag, v);
@@ -77,11 +72,9 @@ int upd_tag_from_url(const char *url, char *tag, size_t n)
 
 static int safe_name(const char *s)
 {
-    if (!*s)
-        return 0;
+    if (!*s) return 0;
     for (; *s; s++)
-        if (!isalnum((unsigned char)*s))
-            return 0;
+        if (!isalnum((unsigned char)*s)) return 0;
     return 1;
 }
 
@@ -147,12 +140,10 @@ static void say(char *err, int errlen, const char *fmt, ...)
 static HINTERNET win_open(HINTERNET *session, const char *url)
 {
     *session = InternetOpenA("quatric-updater", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-    if (!*session)
-        return NULL;
-    return InternetOpenUrlA(*session, url, NULL, 0,
-                            INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES |
-                                INTERNET_FLAG_NO_UI,
-                            0);
+    if (!*session) return NULL;
+    return InternetOpenUrlA(
+        *session, url, NULL, 0,
+        INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI, 0);
 }
 
 static int latest_tag(const char *app, char *tag, size_t n)
@@ -165,12 +156,10 @@ static int latest_tag(const char *app, char *tag, size_t n)
     h = win_open(&s, url);
     if (h) {
         /* InternetOpenUrl follows the redirect to .../releases/tag/<tag>; this is where it ended up */
-        if (InternetQueryOptionA(h, INTERNET_OPTION_URL, fin, &len))
-            ok = upd_tag_from_url(fin, tag, n);
+        if (InternetQueryOptionA(h, INTERNET_OPTION_URL, fin, &len)) ok = upd_tag_from_url(fin, tag, n);
         InternetCloseHandle(h);
     }
-    if (s)
-        InternetCloseHandle(s);
+    if (s) InternetCloseHandle(s);
     return ok;
 }
 
@@ -191,19 +180,16 @@ int upd_install(const upd_t *u, char *err, int errlen)
     h = win_open(&s, url);
     if (!h) {
         say(err, errlen, "Could not reach GitHub.");
-        if (s)
-            InternetCloseHandle(s);
+        if (s) InternetCloseHandle(s);
         return 1;
     }
     HttpQueryInfoA(h, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &code, &len, NULL);
     len = sizeof want;
-    if (!HttpQueryInfoA(h, HTTP_QUERY_CONTENT_LENGTH | HTTP_QUERY_FLAG_NUMBER, &want, &len, NULL))
-        want = 0;
+    if (!HttpQueryInfoA(h, HTTP_QUERY_CONTENT_LENGTH | HTTP_QUERY_FLAG_NUMBER, &want, &len, NULL)) want = 0;
     f = code == 200 ? fopen(path, "wb") : NULL;
     if (f) {
         while (InternetReadFile(h, buf, sizeof buf, &got) && got) {
-            if (fwrite(buf, 1, got, f) != got)
-                break;
+            if (fwrite(buf, 1, got, f) != got) break;
             total += got;
         }
         ok = fclose(f) == 0 && total > 0 && (!want || total == want);
@@ -230,17 +216,18 @@ int upd_install(const upd_t *u, char *err, int errlen)
         snprintf(bat, sizeof bat, "%s%s-update.bat", tmp, u->app);
         f = tmp[0] ? fopen(bat, "w") : NULL;
         if (f) {
-            fprintf(f, "@echo off\r\n:wait\r\ntasklist /FI \"PID eq %lu\" 2>nul | find \" %lu \" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
-                       "start \"\" \"%s\"\r\n(goto) 2>nul & del \"%%~f0\"\r\n",
-                    (unsigned long)pid, (unsigned long)pid, path);
+            fprintf(
+                f,
+                "@echo off\r\n:wait\r\ntasklist /FI \"PID eq %lu\" 2>nul | find \" %lu \" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)\r\n"
+                "start \"\" \"%s\"\r\n(goto) 2>nul & del \"%%~f0\"\r\n",
+                (unsigned long)pid, (unsigned long)pid, path);
             ok = fclose(f) == 0;
         } else
             ok = 0;
         snprintf(cmd, sizeof cmd, "cmd /c \"%s\"", bat);
         if (!ok || !CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
             remove(path);
-            if (tmp[0])
-                remove(bat);
+            if (tmp[0]) remove(bat);
             say(err, errlen, "Could not start the downloaded installer.");
             return 1;
         }
@@ -257,12 +244,12 @@ static int latest_tag(const char *app, char *tag, size_t n)
     char cmd[256], url[512];
     FILE *p;
     size_t k;
-    snprintf(cmd, sizeof cmd,
-             "curl -fsIL -m 15 -o /dev/null -w '%%{url_effective}' https://github.com/quatric/%s/releases/latest 2>/dev/null",
-             app);
+    snprintf(
+        cmd, sizeof cmd,
+        "curl -fsIL -m 15 -o /dev/null -w '%%{url_effective}' https://github.com/quatric/%s/releases/latest 2>/dev/null",
+        app);
     p = popen(cmd, "r");
-    if (!p)
-        return 0;
+    if (!p) return 0;
     k = fread(url, 1, sizeof url - 1, p);
     url[k] = 0;
     pclose(p);
@@ -290,8 +277,7 @@ static char *shq(char *dst, size_t n, const char *s)
 {
     size_t o = 0;
     if (n < 3) {
-        if (n)
-            dst[0] = 0;
+        if (n) dst[0] = 0;
         return dst;
     }
     dst[o++] = '\'';
@@ -312,12 +298,10 @@ static int self_path(char *out, size_t n)
     char raw[PATH_MAX];
 #ifdef __APPLE__
     uint32_t sz = sizeof raw;
-    if (_NSGetExecutablePath(raw, &sz) != 0)
-        return 0;
+    if (_NSGetExecutablePath(raw, &sz) != 0) return 0;
 #else
     ssize_t k = readlink("/proc/self/exe", raw, sizeof raw - 1);
-    if (k <= 0)
-        return 0;
+    if (k <= 0) return 0;
     raw[k] = 0;
 #endif
     return realpath(raw, out) != NULL && strlen(out) < n;
@@ -379,8 +363,8 @@ int upd_install(const upd_t *u, char *err, int errlen)
 #else
     const char *base = strrchr(exe, '/');
     base = base ? base + 1 : exe;
-    snprintf(cmd, sizeof cmd, "mkdir %s/new && tar -xzf %s -C %s/new && set -- %s/new/*/ && test -f \"$1\"%s",
-             q3, q1, q3, q3, shq(q2, sizeof q2, base));
+    snprintf(cmd, sizeof cmd, "mkdir %s/new && tar -xzf %s -C %s/new && set -- %s/new/*/ && test -f \"$1\"%s", q3, q1,
+             q3, q3, shq(q2, sizeof q2, base));
 #endif
     if (upd_run(cmd) != 0) {
         say(err, errlen, "%s did not unpack to what was expected.", u->asset);
@@ -399,8 +383,8 @@ int upd_install(const upd_t *u, char *err, int errlen)
     fprintf(f, "while kill -0 %ld 2>/dev/null; do sleep 1; done\n", (long)getpid());
 #ifdef __APPLE__
     fprintf(f, "set -- %s/new/*.app\n", q3);
-    fprintf(f, "if mv %s %s.old; then if mv \"$1\" %s; then rm -rf %s.old; else mv %s.old %s; fi; fi\n", q1, q1, q1,
-            q1, q1, q1);
+    fprintf(f, "if mv %s %s.old; then if mv \"$1\" %s; then rm -rf %s.old; else mv %s.old %s; fi; fi\n", q1, q1, q1, q1,
+            q1, q1);
     fprintf(f, "open %s\n", q1);
 #else
     fprintf(f, "set -- %s/new/*/\n", q3);
@@ -433,13 +417,11 @@ int upd_check(const char *app, upd_t *u)
 {
     char env[80], tag[sizeof u->tag];
     size_t i;
-    if (!u || !safe_name(app) || strlen(app) >= sizeof u->app)
-        return 0;
+    if (!u || !safe_name(app) || strlen(app) >= sizeof u->app) return 0;
     snprintf(env, sizeof env, "%s_NO_UPDATE_CHECK", app);
     for (i = 0; env[i]; i++)
         env[i] = (char)toupper((unsigned char)env[i]);
-    if (getenv(env) || !parse_ver(APP_VERSION, (long[4]){ 0 }))
-        return 0;
+    if (getenv(env) || !parse_ver(APP_VERSION, (long[4]){0})) return 0;
     memset(u, 0, sizeof *u);
     snprintf(u->app, sizeof u->app, "%s", app);
     if (!upd_asset_name(app, u->asset, sizeof u->asset) || !latest_tag(app, tag, sizeof tag) ||

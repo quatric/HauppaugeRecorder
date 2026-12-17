@@ -30,14 +30,12 @@ static OSStatus render(void *ctx, AudioUnitRenderActionFlags *flags, const Audio
 
 sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
 {
-    ComponentDescription d = { kAudioUnitType_Output, kAudioUnitSubType_DefaultOutput, kAudioUnitManufacturer_Apple,
-                               0, 0 };
+    ComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_DefaultOutput, kAudioUnitManufacturer_Apple, 0,
+                              0};
     Component comp = FindNextComponent(NULL, &d);
-    if (!comp)
-        return NULL;
+    if (!comp) return NULL;
     sa_output_t *o = calloc(1, sizeof(*o));
-    if (!o)
-        return NULL;
+    if (!o) return NULL;
     o->cb = cb;
     o->user = user;
     if (OpenAComponent(comp, &o->unit)) {
@@ -58,7 +56,7 @@ sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
     f.mBytesPerFrame = 4;
     f.mChannelsPerFrame = 2;
     f.mBitsPerChannel = 16;
-    AURenderCallbackStruct rcb = { render, o };
+    AURenderCallbackStruct rcb = {render, o};
     if (AudioUnitSetProperty(o->unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &f, sizeof(f)) ||
         AudioUnitSetProperty(o->unit, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &rcb,
                              sizeof(rcb)) ||
@@ -72,8 +70,7 @@ sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
 
 void sa_output_stop(sa_output_t *o)
 {
-    if (!o)
-        return;
+    if (!o) return;
     AudioOutputUnitStop(o->unit);
     AudioUnitUninitialize(o->unit);
     CloseComponent(o->unit);

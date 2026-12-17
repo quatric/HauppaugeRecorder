@@ -4,7 +4,10 @@
  * (POSIX only: on Windows it builds to nothing.)
  */
 #ifdef _WIN32
-int main(void) { return 0; }
+int main(void)
+{
+    return 0;
+}
 #else
 #define CRASHREPORT_APP "TestApp"
 #define CRASHREPORT_DSN "https://0123456789abcdef@example.invalid/42"
@@ -14,15 +17,20 @@ int main(void) { return 0; }
 #include <assert.h>
 
 static int fails;
-#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+#define CHECK(c)                                                                                                       \
+    do {                                                                                                               \
+        if (!(c)) {                                                                                                    \
+            fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c);                                                       \
+            fails++;                                                                                                   \
+        }                                                                                                              \
+    } while (0)
 
 static char *slurp(const char *path)
 {
     static char buf[16384];
     FILE *f = fopen(path, "rb");
     size_t n;
-    if (!f)
-        return NULL;
+    if (!f) return NULL;
     n = fread(buf, 1, sizeof buf - 1, f);
     buf[n] = 0;
     fclose(f);
@@ -40,8 +48,7 @@ int main(int argc, char **argv)
     int st;
     (void)argc;
     (void)argv;
-    if (!getenv("TMPDIR") || !*getenv("TMPDIR"))
-        setenv("TMPDIR", "/tmp", 1);
+    if (!getenv("TMPDIR") || !*getenv("TMPDIR")) setenv("TMPDIR", "/tmp", 1);
     dir = getenv("TMPDIR");
     CHECK(dir && *dir);
     /* The DSN is parsed into the key and the envelope address. */
@@ -108,8 +115,7 @@ int main(int argc, char **argv)
     unlink(path);
     /* A record that is not ours produces nothing. */
     CHECK(cr_envelope("garbage\n", env, sizeof env) == 0);
-    if (fails)
-        return 1;
+    if (fails) return 1;
     puts("crashreport: all checks passed");
     return 0;
 }
