@@ -24,8 +24,7 @@ static struct {
 static void alsa_dlopen(void)
 {
     void *h = dlopen("libasound.so.2", RTLD_NOW | RTLD_LOCAL);
-    if (!h)
-        return;
+    if (!h) return;
     *(void **)&A.open = dlsym(h, "snd_pcm_open");
     *(void **)&A.set_params = dlsym(h, "snd_pcm_set_params");
     *(void **)&A.writei = dlsym(h, "snd_pcm_writei");
@@ -56,19 +55,16 @@ static void *playback_thread(void *arg)
     while (!out->quit) {
         out->cb(buf, 480, out->user);
         long n = A.writei(out->pcm, buf, 480);
-        if (n < 0 && A.recover(out->pcm, (int)n, 1) < 0)
-            break;
+        if (n < 0 && A.recover(out->pcm, (int)n, 1) < 0) break;
     }
     return NULL;
 }
 
 sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
 {
-    if (!alsa_load())
-        return NULL;
+    if (!alsa_load()) return NULL;
     sa_output_t *out = calloc(1, sizeof(*out));
-    if (!out)
-        return NULL;
+    if (!out) return NULL;
     if (A.open(&out->pcm, "default", PCM_PLAYBACK, 0) < 0) {
         free(out);
         return NULL;
@@ -84,8 +80,7 @@ sa_output_t *sa_output_start(int rate, sa_output_cb cb, void *user)
 
 void sa_output_stop(sa_output_t *out)
 {
-    if (!out)
-        return;
+    if (!out) return;
     out->quit = 1;
     pthread_join(out->thread, NULL);
     A.close(out->pcm);

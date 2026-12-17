@@ -1,0 +1,5 @@
+# Paths (directories or files) that the C formatter must leave alone.
+# Third-party, generated and Objective-C code is kept byte-for-byte.
+vendor
+src/au8522_init.h
+src/au8522_regs.h

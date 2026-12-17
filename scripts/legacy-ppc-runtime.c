@@ -21,7 +21,7 @@ __attribute__((section("__DATA,__data"))) int __darwin_gcc3_preregister_frame_in
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
 #define BEGIN pthread_mutex_lock(&lock)
-#define END pthread_mutex_unlock(&lock)
+#define END   pthread_mutex_unlock(&lock)
 
 uint64_t atomic_load_8(const volatile void *p, int m) __asm__("___atomic_load_8");
 uint64_t atomic_load_8(const volatile void *p, int m)
@@ -53,8 +53,8 @@ uint64_t atomic_exchange_8(volatile void *p, uint64_t v, int m)
     return old;
 }
 
-_Bool atomic_compare_exchange_8(volatile void *p, void *expected, uint64_t desired, int s, int f)
-    __asm__("___atomic_compare_exchange_8");
+_Bool atomic_compare_exchange_8(volatile void *p, void *expected, uint64_t desired, int s,
+                                int f) __asm__("___atomic_compare_exchange_8");
 _Bool atomic_compare_exchange_8(volatile void *p, void *expected, uint64_t desired, int s, int f)
 {
     (void)s, (void)f;
@@ -69,28 +69,26 @@ _Bool atomic_compare_exchange_8(volatile void *p, void *expected, uint64_t desir
     return ok;
 }
 
-#define FETCH_OP(name, op)                                                                        \
-    uint64_t atomic_fetch_##name##_8(volatile void *p, uint64_t v, int m)                         \
-        __asm__("___atomic_fetch_" #name "_8");                                                   \
-    uint64_t atomic_fetch_##name##_8(volatile void *p, uint64_t v, int m)                         \
-    {                                                                                             \
-        (void)m;                                                                                  \
-        BEGIN;                                                                                    \
-        uint64_t old = *(volatile uint64_t *)p;                                                   \
-        *(volatile uint64_t *)p = old op v;                                                       \
-        END;                                                                                      \
-        return old;                                                                               \
-    }                                                                                             \
-    uint64_t atomic_##name##_fetch_8(volatile void *p, uint64_t v, int m)                         \
-        __asm__("___atomic_" #name "_fetch_8");                                                   \
-    uint64_t atomic_##name##_fetch_8(volatile void *p, uint64_t v, int m)                         \
-    {                                                                                             \
-        (void)m;                                                                                  \
-        BEGIN;                                                                                    \
-        uint64_t n = *(volatile uint64_t *)p op v;                                                \
-        *(volatile uint64_t *)p = n;                                                              \
-        END;                                                                                      \
-        return n;                                                                                 \
+#define FETCH_OP(name, op)                                                                                             \
+    uint64_t atomic_fetch_##name##_8(volatile void *p, uint64_t v, int m) __asm__("___atomic_fetch_" #name "_8");      \
+    uint64_t atomic_fetch_##name##_8(volatile void *p, uint64_t v, int m)                                              \
+    {                                                                                                                  \
+        (void)m;                                                                                                       \
+        BEGIN;                                                                                                         \
+        uint64_t old = *(volatile uint64_t *)p;                                                                        \
+        *(volatile uint64_t *)p = old op v;                                                                            \
+        END;                                                                                                           \
+        return old;                                                                                                    \
+    }                                                                                                                  \
+    uint64_t atomic_##name##_fetch_8(volatile void *p, uint64_t v, int m) __asm__("___atomic_" #name "_fetch_8");      \
+    uint64_t atomic_##name##_fetch_8(volatile void *p, uint64_t v, int m)                                              \
+    {                                                                                                                  \
+        (void)m;                                                                                                       \
+        BEGIN;                                                                                                         \
+        uint64_t n = *(volatile uint64_t *)p op v;                                                                     \
+        *(volatile uint64_t *)p = n;                                                                                   \
+        END;                                                                                                           \
+        return n;                                                                                                      \
     }
 
 FETCH_OP(add, +)

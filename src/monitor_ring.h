@@ -19,12 +19,12 @@
 #include <stdint.h>
 
 typedef struct {
-    int16_t *frames;          /* size * 2 samples */
-    uint32_t size;            /* power of two */
-    volatile uint32_t w;      /* frames written */
-    uint32_t r;               /* frames read (output thread only) */
-    volatile int primed;      /* 0: building the cushion, output is silent */
-    volatile int reset;       /* set by the input side: restart the reader */
+    int16_t *frames;     /* size * 2 samples */
+    uint32_t size;       /* power of two */
+    volatile uint32_t w; /* frames written */
+    uint32_t r;          /* frames read (output thread only) */
+    volatile int primed; /* 0: building the cushion, output is silent */
+    volatile int reset;  /* set by the input side: restart the reader */
 } monitor_ring_t;
 
 static inline void monitor_ring_write(monitor_ring_t *m, const int16_t *s, int n, volatile int *peak)
@@ -52,7 +52,10 @@ static inline void monitor_ring_write(monitor_ring_t *m, const int16_t *s, int n
 }
 
 /* Starts the reader over (a new input, or after a long pause): silence until the cushion is back. */
-static inline void monitor_ring_restart(monitor_ring_t *m) { m->reset = 1; }
+static inline void monitor_ring_restart(monitor_ring_t *m)
+{
+    m->reset = 1;
+}
 
 /* Fills n frames, interleaved 16-bit (out16) or planar float (L/R). gain 0 mutes but keeps the
  * reader moving. Returns 1 if anything audible was written. */
@@ -62,8 +65,7 @@ static inline int monitor_ring_read(monitor_ring_t *m, uint32_t target, int16_t 
     const uint32_t w = __atomic_load_n(&m->w, __ATOMIC_ACQUIRE), mask = m->size - 1;
     uint32_t r = m->r, avail = w - r;
     int i = 0, any = 0;
-    if (target > m->size / 4)
-        target = m->size / 4;
+    if (target > m->size / 4) target = m->size / 4;
     if (m->reset || avail > m->size) { /* restarted, or the writer lapped us */
         m->reset = 0;
         m->primed = 0;
@@ -94,8 +96,7 @@ static inline int monitor_ring_read(monitor_ring_t *m, uint32_t target, int16_t 
                 L[i] = l / 32768.0f * gain;
                 R[i] = rr / 32768.0f * gain;
             }
-            if (l || rr)
-                any = 1;
+            if (l || rr) any = 1;
             r++;
             if ((i & 511) == 511) { /* follow the clocks' drift, one frame at a time */
                 avail = w - r;

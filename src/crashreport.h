@@ -72,16 +72,16 @@
 
 static struct {
     int enabled;
-    char head[512];     /* app=..\nversion=..\nos=..\nosver=..\narch=..\n, built at start */
-    char note[160];     /* optional free text from crash_report_set_note() */
-    char path[600];     /* the crash record */
-    char envpath[600];  /* the event being sent */
-    char url[300];      /* https://host/api/<project>/envelope/ */
-    char key[80];       /* the DSN's public key */
+    char head[512];    /* app=..\nversion=..\nos=..\nosver=..\narch=..\n, built at start */
+    char note[160];    /* optional free text from crash_report_set_note() */
+    char path[600];    /* the crash record */
+    char envpath[600]; /* the event being sent */
+    char url[300];     /* https://host/api/<project>/envelope/ */
+    char key[80];      /* the DSN's public key */
     char dsn[300];
-    size_t base;        /* load address of the program, to make the call stack's addresses relative */
+    size_t base; /* load address of the program, to make the call stack's addresses relative */
 #ifdef _WIN32
-    USHORT (WINAPI *capture)(ULONG, ULONG, PVOID *, PULONG);
+    USHORT(WINAPI *capture)(ULONG, ULONG, PVOID *, PULONG);
 #endif
 } cr_st;
 
@@ -132,7 +132,8 @@ CR_FN int cr_env_on(const char *name)
 
 /* ---- the record the crash handler writes ---- */
 
-CR_FN size_t cr_record(char *b, size_t cap, const char *kind, unsigned long long code, size_t fault, const size_t *fr, int nfr)
+CR_FN size_t cr_record(char *b, size_t cap, const char *kind, unsigned long long code, size_t fault, const size_t *fr,
+                       int nfr)
 {
     size_t n = 0;
     int i;
@@ -151,8 +152,7 @@ CR_FN size_t cr_record(char *b, size_t cap, const char *kind, unsigned long long
     n = cr_put(b, n, cap, cr_st.note);
     n = cr_put(b, n, cap, "\nframes=");
     for (i = 0; i < nfr; i++) {
-        if (i)
-            n = cr_put(b, n, cap, ",");
+        if (i) n = cr_put(b, n, cap, ",");
         n = cr_put_hex(b, n, cap, fr[i]);
     }
     return cr_put(b, n, cap, "\n");
@@ -210,10 +210,17 @@ CR_FN void cr_os(char *os, size_t oc, char *ver, size_t vc, char *arch, size_t a
     memset(&si, 0, sizeof si);
     GetSystemInfo(&si);
     switch (si.wProcessorArchitecture) {
-    case 0: cr_put(arch, 0, ac, "x86"); break;
-    case 9: cr_put(arch, 0, ac, "x86_64"); break;
-    case 12: cr_put(arch, 0, ac, "arm64"); break;
-    default: cr_put(arch, 0, ac, "unknown");
+    case 0:
+        cr_put(arch, 0, ac, "x86");
+        break;
+    case 9:
+        cr_put(arch, 0, ac, "x86_64");
+        break;
+    case 12:
+        cr_put(arch, 0, ac, "arm64");
+        break;
+    default:
+        cr_put(arch, 0, ac, "unknown");
     }
 }
 
@@ -227,8 +234,7 @@ CR_FN void cr_install(void)
     memcpy(&cr_st.capture, &f, sizeof f < sizeof cr_st.capture ? sizeof f : sizeof cr_st.capture);
     cr_st.base = (size_t)GetModuleHandleA(NULL);
     len = GetTempPathA(sizeof tmp - 40, tmp);
-    if (len == 0 || len > sizeof tmp - 40)
-        return;
+    if (len == 0 || len > sizeof tmp - 40) return;
     n = cr_put(cr_st.path, 0, sizeof cr_st.path, tmp);
     n = cr_put_clean(cr_st.path, n, sizeof cr_st.path, CRASHREPORT_APP);
     cr_put(cr_st.path, n, sizeof cr_st.path, "-crash.txt");
@@ -249,14 +255,14 @@ CR_FN void cr_send(void)
     PROCESS_INFORMATION pi;
     size_t n;
     UINT l = GetSystemDirectoryA(exe, sizeof exe - 20);
-    if (l == 0 || l > sizeof exe - 20)
-        return;
+    if (l == 0 || l > sizeof exe - 20) return;
     cr_put(exe, l, sizeof exe, "\\curl.exe");
-    if (GetFileAttributesA(exe) == INVALID_FILE_ATTRIBUTES)
-        return;
+    if (GetFileAttributesA(exe) == INVALID_FILE_ATTRIBUTES) return;
     n = cr_put(cmd, 0, sizeof cmd, "\"");
     n = cr_put(cmd, n, sizeof cmd, exe);
-    n = cr_put(cmd, n, sizeof cmd, "\" -sS -m 20 -X POST -H \"Content-Type: application/x-sentry-envelope\" -H \"X-Sentry-Auth: Sentry sentry_version=7, sentry_client=crashreport/1, sentry_key=");
+    n = cr_put(
+        cmd, n, sizeof cmd,
+        "\" -sS -m 20 -X POST -H \"Content-Type: application/x-sentry-envelope\" -H \"X-Sentry-Auth: Sentry sentry_version=7, sentry_client=crashreport/1, sentry_key=");
     n = cr_put(cmd, n, sizeof cmd, cr_st.key);
     n = cr_put(cmd, n, sizeof cmd, "\" --data-binary \"@");
     n = cr_put(cmd, n, sizeof cmd, cr_st.envpath);
@@ -274,7 +280,10 @@ CR_FN void cr_send(void)
     }
 }
 
-CR_FN void cr_unlink(const char *p) { DeleteFileA(p); }
+CR_FN void cr_unlink(const char *p)
+{
+    DeleteFileA(p);
+}
 
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
@@ -290,8 +299,12 @@ CR_FN void cr_on_signal(int sig, siginfo_t *si, void *ctx)
     size_t fr[CR_MAX_FRAMES];
     int nfr = 0, fd;
     size_t n;
-    const char *kind = sig == SIGSEGV ? "SIGSEGV" : sig == SIGBUS ? "SIGBUS" : sig == SIGILL ? "SIGILL" :
-                       sig == SIGFPE ? "SIGFPE" : sig == SIGABRT ? "SIGABRT" : "signal";
+    const char *kind = sig == SIGSEGV   ? "SIGSEGV"
+                       : sig == SIGBUS  ? "SIGBUS"
+                       : sig == SIGILL  ? "SIGILL"
+                       : sig == SIGFPE  ? "SIGFPE"
+                       : sig == SIGABRT ? "SIGABRT"
+                                        : "signal";
     (void)ctx;
 #ifdef CR_BACKTRACE
     {
@@ -337,13 +350,12 @@ CR_FN void cr_os(char *os, size_t oc, char *ver, size_t vc, char *arch, size_t a
 
 CR_FN void cr_install(void)
 {
-    static const int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
+    static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
     struct sigaction sa, old;
     stack_t ss;
     const char *tmp = getenv("TMPDIR");
     size_t n, i;
-    if (!tmp || !*tmp)
-        tmp = "/tmp";
+    if (!tmp || !*tmp) tmp = "/tmp";
     n = cr_put(cr_st.path, 0, sizeof cr_st.path, tmp);
     n = cr_put(cr_st.path, n, sizeof cr_st.path, "/.");
     n = cr_put_clean(cr_st.path, n, sizeof cr_st.path, CRASHREPORT_APP);
@@ -372,16 +384,14 @@ CR_FN void cr_install(void)
     ss.ss_sp = cr_altstack;
     ss.ss_size = sizeof cr_altstack;
     ss.ss_flags = 0;
-    if (sigaltstack(&ss, NULL) != 0)
-        ss.ss_size = 0;
+    if (sigaltstack(&ss, NULL) != 0) ss.ss_size = 0;
     memset(&sa, 0, sizeof sa);
     sigemptyset(&sa.sa_mask);
     sa.sa_sigaction = cr_on_signal;
     sa.sa_flags = SA_SIGINFO | SA_RESETHAND | (ss.ss_size ? SA_ONSTACK : 0);
     for (i = 0; i < sizeof sigs / sizeof sigs[0]; i++) {
         /* A handler the program (or a library) already installed is left alone. */
-        if (sigaction(sigs[i], NULL, &old) == 0 && old.sa_handler == SIG_DFL)
-            sigaction(sigs[i], &sa, NULL);
+        if (sigaction(sigs[i], NULL, &old) == 0 && old.sa_handler == SIG_DFL) sigaction(sigs[i], &sa, NULL);
     }
     cr_st.enabled = 1;
 }
@@ -396,7 +406,8 @@ CR_FN void cr_send(void)
         if (q == 0) {
             int nul;
             char auth[160];
-            size_t n = cr_put(auth, 0, sizeof auth, "Sentry sentry_version=7, sentry_client=crashreport/1, sentry_key=");
+            size_t n =
+                cr_put(auth, 0, sizeof auth, "Sentry sentry_version=7, sentry_client=crashreport/1, sentry_key=");
             cr_put(auth, n, sizeof auth, cr_st.key);
             setsid();
             nul = open("/dev/null", O_RDWR);
@@ -420,7 +431,10 @@ CR_FN void cr_send(void)
     }
 }
 
-CR_FN void cr_unlink(const char *p) { unlink(p); }
+CR_FN void cr_unlink(const char *p)
+{
+    unlink(p);
+}
 
 #endif /* _WIN32 */
 
@@ -432,8 +446,7 @@ CR_FN int cr_value(const char *rec, const char *key, char *out, size_t cap)
     const char *p = rec;
     while (*p) {
         const char *e = strchr(p, '\n');
-        if (!e)
-            e = p + strlen(p);
+        if (!e) e = p + strlen(p);
         if ((size_t)(e - p) > kl && strncmp(p, key, kl) == 0 && p[kl] == '=') {
             p += kl + 1;
             while (p < e && n + 1 < cap)
@@ -450,14 +463,14 @@ CR_FN int cr_value(const char *rec, const char *key, char *out, size_t cap)
 /* Builds the two-line-plus-event envelope for a record into out; returns its length (0 if the record is unusable). */
 CR_FN size_t cr_envelope(const char *rec, char *out, size_t cap)
 {
-    char app[64], ver[64], os[64], osver[64], arch[32], kind[32], code[24], fault[32], base[32], when[24], note[200], frames[1100];
+    char app[64], ver[64], os[64], osver[64], arch[32], kind[32], code[24], fault[32], base[32], when[24], note[200],
+        frames[1100];
     char id[33], iso[24];
     unsigned long long t, mix;
     size_t n = 0, i;
     struct tm *tm;
     time_t tt;
-    if (!cr_value(rec, "kind", kind, sizeof kind) || !cr_value(rec, "app", app, sizeof app))
-        return 0;
+    if (!cr_value(rec, "kind", kind, sizeof kind) || !cr_value(rec, "app", app, sizeof app)) return 0;
     cr_value(rec, "version", ver, sizeof ver);
     cr_value(rec, "os", os, sizeof os);
     cr_value(rec, "osver", osver, sizeof osver);
@@ -469,8 +482,7 @@ CR_FN size_t cr_envelope(const char *rec, char *out, size_t cap)
     cr_value(rec, "note", note, sizeof note);
     cr_value(rec, "frames", frames, sizeof frames);
     t = strtoull(when, NULL, 10);
-    if (t == 0)
-        t = (unsigned long long)time(NULL);
+    if (t == 0) t = (unsigned long long)time(NULL);
     tt = (time_t)t;
     tm = gmtime(&tt);
     iso[0] = 0;
@@ -498,16 +510,46 @@ CR_FN size_t cr_envelope(const char *rec, char *out, size_t cap)
     id[32] = 0;
 #define P(s) (n = cr_put(out, n, cap, (s)))
 #define C(s) (n = cr_put_clean(out, n, cap, (s)))
-    P("{\"event_id\":\""); P(id); P("\",\"sent_at\":\""); P(iso); P("\",\"dsn\":\""); P(cr_st.dsn); P("\"}\n");
+    P("{\"event_id\":\"");
+    P(id);
+    P("\",\"sent_at\":\"");
+    P(iso);
+    P("\",\"dsn\":\"");
+    P(cr_st.dsn);
+    P("\"}\n");
     P("{\"type\":\"event\"}\n");
-    P("{\"event_id\":\""); P(id); P("\",\"timestamp\":"); n = cr_put_u(out, n, cap, t, 10);
-    P(",\"platform\":\"native\",\"level\":\"fatal\",\"logger\":\"crashreport\",\"release\":\""); C(app); P("@"); C(ver);
-    P("\",\"environment\":\"production\",\"tags\":{\"os\":\""); C(os); P("\",\"arch\":\""); C(arch);
-    P("\"},\"contexts\":{\"os\":{\"name\":\""); C(os); P("\",\"version\":\""); C(osver); P("\"}},");
+    P("{\"event_id\":\"");
+    P(id);
+    P("\",\"timestamp\":");
+    n = cr_put_u(out, n, cap, t, 10);
+    P(",\"platform\":\"native\",\"level\":\"fatal\",\"logger\":\"crashreport\",\"release\":\"");
+    C(app);
+    P("@");
+    C(ver);
+    P("\",\"environment\":\"production\",\"tags\":{\"os\":\"");
+    C(os);
+    P("\",\"arch\":\"");
+    C(arch);
+    P("\"},\"contexts\":{\"os\":{\"name\":\"");
+    C(os);
+    P("\",\"version\":\"");
+    C(osver);
+    P("\"}},");
     P("\"sdk\":{\"name\":\"crashreport\",\"version\":\"1\",\"settings\":{\"infer_ip\":\"never\"}},");
-    P("\"extra\":{\"image_base\":\""); C(base); P("\",\"note\":\""); C(note); P("\"},");
-    P("\"exception\":{\"values\":[{\"type\":\""); C(kind); P("\",\"value\":\""); C(kind); P(" (code "); C(code);
-    P(") at "); C(fault); P("\",\"mechanism\":{\"type\":\"generic\",\"handled\":false},\"stacktrace\":{\"frames\":[");
+    P("\"extra\":{\"image_base\":\"");
+    C(base);
+    P("\",\"note\":\"");
+    C(note);
+    P("\"},");
+    P("\"exception\":{\"values\":[{\"type\":\"");
+    C(kind);
+    P("\",\"value\":\"");
+    C(kind);
+    P(" (code ");
+    C(code);
+    P(") at ");
+    C(fault);
+    P("\",\"mechanism\":{\"type\":\"generic\",\"handled\":false},\"stacktrace\":{\"frames\":[");
     /* Sentry wants the oldest call first; the record lists the newest first. */
     {
         char *list[CR_MAX_FRAMES + 1];
@@ -519,14 +561,14 @@ CR_FN size_t cr_envelope(const char *rec, char *out, size_t cap)
             for (tok = dup; *tok && cnt < CR_MAX_FRAMES;) {
                 list[cnt++] = tok;
                 tok = strchr(tok, ',');
-                if (!tok)
-                    break;
+                if (!tok) break;
                 *tok++ = 0;
             }
             for (j = cnt - 1; j >= 0; j--) {
-                P("{\"instruction_addr\":\""); C(list[j]); P("\"}");
-                if (j)
-                    P(",");
+                P("{\"instruction_addr\":\"");
+                C(list[j]);
+                P("\"}");
+                if (j) P(",");
             }
             free(dup);
         }
@@ -542,8 +584,7 @@ CR_FN int cr_parse_dsn(const char *dsn)
 {
     const char *s = strstr(dsn, "://"), *at, *slash;
     size_t n;
-    if (!s)
-        return 0;
+    if (!s) return 0;
     s += 3;
     at = strchr(s, '@');
     slash = at ? strchr(at, '/') : NULL;
@@ -556,8 +597,7 @@ CR_FN int cr_parse_dsn(const char *dsn)
     {
         char host[160];
         size_t hl = (size_t)(slash - (at + 1));
-        if (hl == 0 || hl >= sizeof host)
-            return 0;
+        if (hl == 0 || hl >= sizeof host) return 0;
         memcpy(host, at + 1, hl);
         host[hl] = 0;
         n = cr_put_clean(cr_st.url, n, sizeof cr_st.url, host);
@@ -576,21 +616,17 @@ CR_FN void crash_report_send_pending(void)
     size_t got, len;
     FILE *f;
     FILE *o;
-    if (!cr_st.enabled)
-        return;
+    if (!cr_st.enabled) return;
     f = fopen(cr_st.path, "rb");
-    if (!f)
-        return;
+    if (!f) return;
     got = fread(rec, 1, sizeof rec - 1, f);
     fclose(f);
     rec[got] = 0;
     cr_unlink(cr_st.path); /* at most once: a failed send is not tried again */
     len = cr_envelope(rec, env, sizeof env);
-    if (len == 0)
-        return;
+    if (len == 0) return;
     o = fopen(cr_st.envpath, "wb");
-    if (!o)
-        return;
+    if (!o) return;
     fwrite(env, 1, len, o);
     fclose(o);
     cr_send();
@@ -602,18 +638,16 @@ CR_FN void crash_report_set_note(const char *text)
     cr_put_clean(cr_st.note, 0, sizeof cr_st.note, text ? text : "");
 }
 
-/* Call first in main()/WinMain(). Never fails and never throws; without a DSN, or with DO_NOT_TRACK set, it does nothing. */
+/* Call first in main()/WinMain(). Never fails and never throws; without a DSN, or with DO_NOT_TRACK set, it does
+ * nothing. */
 CR_FN void crash_report_init(void)
 {
     const char *dsn = getenv("SENTRY_DSN");
     char os[64], osver[64], arch[32];
     size_t n;
-    if (cr_env_on("DO_NOT_TRACK") || cr_env_on("NO_CRASH_REPORT"))
-        return;
-    if (!dsn || !*dsn)
-        dsn = CRASHREPORT_DSN;
-    if (!cr_parse_dsn(dsn))
-        return;
+    if (cr_env_on("DO_NOT_TRACK") || cr_env_on("NO_CRASH_REPORT")) return;
+    if (!dsn || !*dsn) dsn = CRASHREPORT_DSN;
+    if (!cr_parse_dsn(dsn)) return;
     cr_os(os, sizeof os, osver, sizeof osver, arch, sizeof arch);
     n = cr_put(cr_st.head, 0, sizeof cr_st.head, "app=");
     n = cr_put_clean(cr_st.head, n, sizeof cr_st.head, CRASHREPORT_APP);

@@ -48,38 +48,32 @@ int main(int argc, char **argv)
                 first = now;
             else if (now - last > 0.050) {
                 hitches++;
-                if (getenv("GAPS"))
-                    fprintf(stderr, "gap %.0f ms at %.2f s\n", (now - last) * 1000, now);
+                if (getenv("GAPS")) fprintf(stderr, "gap %.0f ms at %.2f s\n", (now - last) * 1000, now);
             }
-            if (last >= 0 && now - last > worst)
-                worst = now - last;
+            if (last >= 0 && now - last > worst) worst = now - last;
             last = now;
             frames++;
-            if (frames == 2)
-                shown = now;
-            if (frames >= 2)
-                shown_frames++;
+            if (frames == 2) shown = now;
+            if (frames >= 2) shown_frames++;
         }
         /* poll on a steady 60 Hz grid, as a display link would */
         clock_gettime(CLOCK_MONOTONIC, &t);
         double el = (t.tv_sec - t0.tv_sec) + (t.tv_nsec - t0.tv_nsec) / 1e9;
         double next = poll0 + (i + 1) / 60.0;
-        if (next > el)
-            usleep((useconds_t)((next - el) * 1e6));
+        if (next > el) usleep((useconds_t)((next - el) * 1e6));
     }
-    printf("preview: picture %.2f s after start, then %.2f frames/s, %d gaps over 50 ms (worst %.0f ms incl. the wait for the first picture)\n",
-           shown, (shown_frames - 1) / (last - shown), hitches, worst * 1000);
+    printf(
+        "preview: picture %.2f s after start, then %.2f frames/s, %d gaps over 50 ms (worst %.0f ms incl. the wait for the first picture)\n",
+        shown, (shown_frames - 1) / (last - shown), hitches, worst * 1000);
     double db[2];
     app_peaks(a, db);
-    printf("frame %dx%d, %d frames, aspect %.3f, peaks %.1f/%.1f dBFS\n", w, h, frames, app_aspect(a),
-           db[0], db[1]);
+    printf("frame %dx%d, %d frames, aspect %.3f, peaks %.1f/%.1f dBFS\n", w, h, frames, app_aspect(a), db[0], db[1]);
     char path[1100], err[300];
     if (app_snapshot(a, dir, path, sizeof(path), err, sizeof(err)))
         fprintf(stderr, "FAIL snapshot: %s\n", err);
     else
         printf("snapshot %s\n", path);
-    if (getenv("WIDE"))
-        app_set_widescreen(a, 1);
+    if (getenv("WIDE")) app_set_widescreen(a, 1);
     if (app_record_start(a, dir, path, sizeof(path), err, sizeof(err))) {
         fprintf(stderr, "FAIL record: %s\n", err);
         return 1;

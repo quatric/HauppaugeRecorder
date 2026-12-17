@@ -45,8 +45,7 @@ static int exe_dir(char *out, size_t len)
 #ifdef _WIN32
     wchar_t w[1024];
     DWORD n = GetModuleFileNameW(NULL, w, 1024);
-    if (!n || n >= 1024)
-        return 0;
+    if (!n || n >= 1024) return 0;
     while (n && w[n - 1] != L'\\' && w[n - 1] != L'/')
         n--;
     w[n] = 0;
@@ -55,17 +54,14 @@ static int exe_dir(char *out, size_t len)
     char p[PATH_MAX];
 #ifdef __APPLE__
     uint32_t sz = sizeof(p);
-    if (_NSGetExecutablePath(p, &sz))
-        return 0;
+    if (_NSGetExecutablePath(p, &sz)) return 0;
 #else
     ssize_t n = readlink("/proc/self/exe", p, sizeof(p) - 1);
-    if (n <= 0)
-        return 0;
+    if (n <= 0) return 0;
     p[n] = 0;
 #endif
     char *s = strrchr(p, '/');
-    if (!s)
-        return 0;
+    if (!s) return 0;
     s[1] = 0;
     snprintf(out, len, "%s", p);
     return 1;
@@ -75,13 +71,11 @@ static int exe_dir(char *out, size_t len)
 static int helper_path(char *out, size_t len)
 {
     char dir[1100];
-    if (!exe_dir(dir, sizeof(dir)))
-        return 0;
+    if (!exe_dir(dir, sizeof(dir))) return 0;
     snprintf(out, len, "%s%s", dir, HELPER_NAME);
 #ifdef _WIN32
     wchar_t w[1200];
-    if (!MultiByteToWideChar(CP_UTF8, 0, out, -1, w, 1200))
-        return 0;
+    if (!MultiByteToWideChar(CP_UTF8, 0, out, -1, w, 1200)) return 0;
     return GetFileAttributesW(w) != INVALID_FILE_ATTRIBUTES;
 #else
     return access(out, X_OK) == 0;
@@ -102,15 +96,12 @@ static int rd_exact(tvdev_t *t, void *buf, size_t n)
     while (n) {
 #ifdef _WIN32
         DWORD got = 0;
-        if (!ReadFile(t->out, p, (DWORD)(n > 1u << 20 ? 1u << 20 : n), &got, NULL) || !got)
-            return -1;
+        if (!ReadFile(t->out, p, (DWORD)(n > 1u << 20 ? 1u << 20 : n), &got, NULL) || !got) return -1;
         p += got, n -= got;
 #else
         ssize_t got = read(t->out, p, n);
-        if (got < 0 && errno == EINTR)
-            continue;
-        if (got <= 0)
-            return -1;
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) return -1;
         p += got, n -= (size_t)got;
 #endif
     }
@@ -126,15 +117,13 @@ static const char *kv(const char *s, const char *key, char *buf, size_t len)
         if (!strncmp(p, key, kl) && p[kl] == '=') {
             const char *v = p + kl + 1, *e = strchr(v, ';');
             size_t n = e ? (size_t)(e - v) : strlen(v);
-            if (n >= len)
-                n = len - 1;
+            if (n >= len) n = len - 1;
             memcpy(buf, v, n);
             buf[n] = 0;
             return buf;
         }
         p = strchr(p, ';');
-        if (p)
-            p++;
+        if (p) p++;
     }
     buf[0] = 0;
     return buf;
@@ -152,8 +141,7 @@ static void handle(tvdev_t *t, char type, uint8_t *p, uint32_t n)
             /* msg is last on the line and may contain ';' */
             const char *m = strstr(s, ";msg=");
             char msg[512] = "";
-            if (m)
-                snprintf(msg, sizeof(msg), "%s", m + 5);
+            if (m) snprintf(msg, sizeof(msg), "%s", m + 5);
             t->ev.state(t->ev.user, atoi(kv(s, "state", a, sizeof(a))), msg, atoi(kv(s, "w", b, sizeof(b))),
                         atoi(kv(s, "h", c, sizeof(c))), (int)(atof(kv(s, "fps", a, sizeof(a))) * 100 + 0.5),
                         atoi(kv(s, "wide", b, sizeof(b))));
@@ -176,12 +164,10 @@ static void handle(tvdev_t *t, char type, uint8_t *p, uint32_t n)
         }
         break;
     case 'A':
-        if (t->ev.audio)
-            t->ev.audio(t->ev.user, (const int16_t *)(const void *)p, (int)(n / 4));
+        if (t->ev.audio) t->ev.audio(t->ev.user, (const int16_t *)(const void *)p, (int)(n / 4));
         break;
     case 'K':
-        if (t->ev.record_started)
-            t->ev.record_started(t->ev.user);
+        if (t->ev.record_started) t->ev.record_started(t->ev.user);
         break;
     case 'P':
         if (t->ev.progress && n == 16) {
@@ -200,12 +186,10 @@ static void handle(tvdev_t *t, char type, uint8_t *p, uint32_t n)
             /* path= and err= can hold ';' in theory; the helper puts them between known keys */
             const char *pp = strstr(s, ";path="), *ee = strstr(s, ";err="), *ff = strstr(s, ";frames=");
             path[0] = err[0] = 0;
-            if (pp && ee && pp < ee)
-                snprintf(path, sizeof(path), "%.*s", (int)(ee - (pp + 6)), pp + 6);
-            if (ee && ff && ee < ff)
-                snprintf(err, sizeof(err), "%.*s", (int)(ff - (ee + 5)), ee + 5);
-            t->ev.record_done(t->ev.user, atoi(kv(s, "ok", a, sizeof(a))), path, err, atoi(kv(s, "frames", b, sizeof(b))),
-                              atoi(kv(s, "cc", c, sizeof(c))));
+            if (pp && ee && pp < ee) snprintf(path, sizeof(path), "%.*s", (int)(ee - (pp + 6)), pp + 6);
+            if (ee && ff && ee < ff) snprintf(err, sizeof(err), "%.*s", (int)(ff - (ee + 5)), ee + 5);
+            t->ev.record_done(t->ev.user, atoi(kv(s, "ok", a, sizeof(a))), path, err,
+                              atoi(kv(s, "frames", b, sizeof(b))), atoi(kv(s, "cc", c, sizeof(c))));
         }
         break;
     default:
@@ -220,21 +204,17 @@ static void *reader_thread(void *arg)
     size_t cap = 0;
     while (!t->quit) {
         uint8_t h[8];
-        if (rd_exact(t, h, 8))
-            break;
+        if (rd_exact(t, h, 8)) break;
         uint32_t n;
         memcpy(&n, h + 4, 4);
-        if (n > (16u << 20))
-            break; /* corrupt stream */
+        if (n > (16u << 20)) break; /* corrupt stream */
         if (n > cap) {
             free(buf);
             cap = n + 4096;
             buf = malloc(cap);
-            if (!buf)
-                break;
+            if (!buf) break;
         }
-        if (n && rd_exact(t, buf, n))
-            break;
+        if (n && rd_exact(t, buf, n)) break;
         handle(t, (char)h[0], buf, n);
     }
     free(buf);
@@ -250,14 +230,12 @@ tvdev_t *tv_open(const tv_events_t *ev)
 {
     char path[1300];
     wchar_t wpath[1400], cmd[1500];
-    if (!helper_path(path, sizeof(path)) || !MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1400))
-        return NULL;
+    if (!helper_path(path, sizeof(path)) || !MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1400)) return NULL;
     tvdev_t *t = calloc(1, sizeof(*t));
-    if (!t)
-        return NULL;
+    if (!t) return NULL;
     t->ev = *ev;
     pthread_mutex_init(&t->wlock, NULL);
-    SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
     HANDLE inR, inW, outR, outW;
     if (!CreatePipe(&inR, &inW, &sa, 0) || !CreatePipe(&outR, &outW, &sa, 1 << 22)) {
         free(t);
@@ -266,19 +244,18 @@ tvdev_t *tv_open(const tv_events_t *ev)
     SetHandleInformation(inW, HANDLE_FLAG_INHERIT, 0);
     SetHandleInformation(outR, HANDLE_FLAG_INHERIT, 0);
     HANDLE nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
-    STARTUPINFOW si = { 0 };
+    STARTUPINFOW si = {0};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = inR;
     si.hStdOutput = outW;
     si.hStdError = nul;
-    PROCESS_INFORMATION pi = { 0 };
+    PROCESS_INFORMATION pi = {0};
     swprintf(cmd, 1500, L"\"%ls\" --serve", wpath);
     BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
     CloseHandle(inR);
     CloseHandle(outW);
-    if (nul != INVALID_HANDLE_VALUE)
-        CloseHandle(nul);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) {
         CloseHandle(inW);
         CloseHandle(outR);
@@ -307,10 +284,8 @@ void tv_send(tvdev_t *t, const char *fmt, ...)
     va_start(ap, fmt);
     int n = vsnprintf(line, sizeof(line) - 1, fmt, ap);
     va_end(ap);
-    if (!t || n <= 0)
-        return;
-    if (n >= (int)sizeof(line) - 1)
-        n = (int)sizeof(line) - 1;
+    if (!t || n <= 0) return;
+    if (n >= (int)sizeof(line) - 1) n = (int)sizeof(line) - 1;
     line[n++] = '\n';
     pthread_mutex_lock(&t->wlock);
     DWORD w;
@@ -320,8 +295,7 @@ void tv_send(tvdev_t *t, const char *fmt, ...)
 
 void tv_close(tvdev_t *t)
 {
-    if (!t)
-        return;
+    if (!t) return;
     tv_send(t, "quit");
     if (WaitForSingleObject(t->proc, 15000) == WAIT_TIMEOUT) /* a recording may be finishing */
         TerminateProcess(t->proc, 1);
@@ -338,14 +312,12 @@ void tv_close(tvdev_t *t)
 tvdev_t *tv_open(const tv_events_t *ev)
 {
     char path[1300];
-    if (!helper_path(path, sizeof(path)))
-        return NULL;
+    if (!helper_path(path, sizeof(path))) return NULL;
     tvdev_t *t = calloc(1, sizeof(*t));
-    if (!t)
-        return NULL;
+    if (!t) return NULL;
     t->ev = *ev;
     pthread_mutex_init(&t->wlock, NULL);
-    int in[2] = { -1, -1 }, out[2] = { -1, -1 };
+    int in[2] = {-1, -1}, out[2] = {-1, -1};
     if (pipe(in) || pipe(out)) {
         if (in[0] >= 0) close(in[0]);
         if (in[1] >= 0) close(in[1]);
@@ -355,8 +327,10 @@ tvdev_t *tv_open(const tv_events_t *ev)
     signal(SIGPIPE, SIG_IGN);
     pid_t pid = fork();
     if (pid < 0) {
-        close(in[0]); close(in[1]);
-        close(out[0]); close(out[1]);
+        close(in[0]);
+        close(in[1]);
+        close(out[0]);
+        close(out[1]);
         free(t);
         return NULL;
     }
@@ -364,8 +338,7 @@ tvdev_t *tv_open(const tv_events_t *ev)
         dup2(in[0], 0);
         dup2(out[1], 1);
         int nul = open("/dev/null", O_WRONLY);
-        if (nul >= 0)
-            dup2(nul, 2);
+        if (nul >= 0) dup2(nul, 2);
         for (int i = 3; i < 256; i++)
             close(i);
         execl(path, path, "--serve", (char *)NULL);
@@ -394,10 +367,8 @@ void tv_send(tvdev_t *t, const char *fmt, ...)
     va_start(ap, fmt);
     int n = vsnprintf(line, sizeof(line) - 1, fmt, ap);
     va_end(ap);
-    if (!t || n <= 0)
-        return;
-    if (n >= (int)sizeof(line) - 1)
-        n = (int)sizeof(line) - 1;
+    if (!t || n <= 0) return;
+    if (n >= (int)sizeof(line) - 1) n = (int)sizeof(line) - 1;
     line[n++] = '\n';
     pthread_mutex_lock(&t->wlock);
     ssize_t w = write(t->in, line, (size_t)n);
@@ -407,13 +378,11 @@ void tv_send(tvdev_t *t, const char *fmt, ...)
 
 void tv_close(tvdev_t *t)
 {
-    if (!t)
-        return;
+    if (!t) return;
     tv_send(t, "quit");
     close(t->in);
     for (int i = 0; i < 150; i++) { /* up to 15 s: a recording may be finishing */
-        if (waitpid(t->pid, NULL, WNOHANG) != 0)
-            goto exited;
+        if (waitpid(t->pid, NULL, WNOHANG) != 0) goto exited;
         usleep(100000);
     }
     kill(t->pid, SIGKILL);

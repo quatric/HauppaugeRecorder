@@ -20,7 +20,11 @@
 #endif
 
 static volatile int g_stop;
-static void on_signal(int sig) { (void)sig; g_stop = 1; }
+static void on_signal(int sig)
+{
+    (void)sig;
+    g_stop = 1;
+}
 
 static FILE *g_out;
 static volatile int g_write_error;
@@ -28,8 +32,7 @@ static volatile int g_write_error;
 static void on_data(const uint8_t *data, size_t len, void *user)
 {
     (void)user;
-    if (!g_write_error && fwrite(data, 1, len, g_out) != len)
-        g_write_error = 1;
+    if (!g_write_error && fwrite(data, 1, len, g_out) != len) g_write_error = 1;
 }
 
 static void usage(const char *argv0)
@@ -62,16 +65,26 @@ int main(int argc, char **argv)
 {
     crash_report_init();
     static const struct option longopts[] = {
-        { "output", required_argument, 0, 'o' },   { "input", required_argument, 0, 'i' },
-        { "audio", required_argument, 0, 'a' },    { "ac3", no_argument, 0, OPT_AC3 },
-        { "pal", no_argument, 0, OPT_PAL },        { "bitrate", required_argument, 0, 'b' },
-        { "peak", required_argument, 0, 'p' },     { "vbr", no_argument, 0, OPT_VBR },
-        { "time", required_argument, 0, 't' },     { "info", no_argument, 0, OPT_INFO },
-        { "boost", no_argument, 0, OPT_BOOST },    { "brightness", required_argument, 0, OPT_BRI },
-        { "contrast", required_argument, 0, OPT_CON }, { "hue", required_argument, 0, OPT_HUE },
-        { "saturation", required_argument, 0, OPT_SAT }, { "sharpness", required_argument, 0, OPT_SHA },
-        { "x264-copy", no_argument, 0, OPT_X264 }, { "verbose", no_argument, 0, 'v' },        { "help", no_argument, 0, 'h' },
-        { 0, 0, 0, 0 },
+        {"output", required_argument, 0, 'o'},
+        {"input", required_argument, 0, 'i'},
+        {"audio", required_argument, 0, 'a'},
+        {"ac3", no_argument, 0, OPT_AC3},
+        {"pal", no_argument, 0, OPT_PAL},
+        {"bitrate", required_argument, 0, 'b'},
+        {"peak", required_argument, 0, 'p'},
+        {"vbr", no_argument, 0, OPT_VBR},
+        {"time", required_argument, 0, 't'},
+        {"info", no_argument, 0, OPT_INFO},
+        {"boost", no_argument, 0, OPT_BOOST},
+        {"brightness", required_argument, 0, OPT_BRI},
+        {"contrast", required_argument, 0, OPT_CON},
+        {"hue", required_argument, 0, OPT_HUE},
+        {"saturation", required_argument, 0, OPT_SAT},
+        {"sharpness", required_argument, 0, OPT_SHA},
+        {"x264-copy", no_argument, 0, OPT_X264},
+        {"verbose", no_argument, 0, 'v'},
+        {"help", no_argument, 0, 'h'},
+        {0, 0, 0, 0},
     };
     hdpvr_options_t o;
     hdpvr_default_options(&o);
@@ -80,35 +93,81 @@ int main(int argc, char **argv)
     int info = 0, verbose = 0, x264 = 0, c;
     while ((c = getopt_long(argc, argv, "o:i:a:b:p:t:vh", longopts, NULL)) != -1) {
         switch (c) {
-        case 'o': outpath = optarg; break;
+        case 'o':
+            outpath = optarg;
+            break;
         case 'i':
-            if (!strcmp(optarg, "component")) o.video_input = HDPVR_IN_COMPONENT;
-            else if (!strcmp(optarg, "svideo")) o.video_input = HDPVR_IN_SVIDEO;
-            else if (!strcmp(optarg, "composite")) o.video_input = HDPVR_IN_COMPOSITE;
-            else { usage(argv[0]); return 2; }
+            if (!strcmp(optarg, "component"))
+                o.video_input = HDPVR_IN_COMPONENT;
+            else if (!strcmp(optarg, "svideo"))
+                o.video_input = HDPVR_IN_SVIDEO;
+            else if (!strcmp(optarg, "composite"))
+                o.video_input = HDPVR_IN_COMPOSITE;
+            else {
+                usage(argv[0]);
+                return 2;
+            }
             break;
         case 'a':
-            if (!strcmp(optarg, "back")) o.audio_input = HDPVR_AUDIO_RCA_BACK;
-            else if (!strcmp(optarg, "front")) o.audio_input = HDPVR_AUDIO_RCA_FRONT;
-            else if (!strcmp(optarg, "spdif")) o.audio_input = HDPVR_AUDIO_SPDIF;
-            else { usage(argv[0]); return 2; }
+            if (!strcmp(optarg, "back"))
+                o.audio_input = HDPVR_AUDIO_RCA_BACK;
+            else if (!strcmp(optarg, "front"))
+                o.audio_input = HDPVR_AUDIO_RCA_FRONT;
+            else if (!strcmp(optarg, "spdif"))
+                o.audio_input = HDPVR_AUDIO_SPDIF;
+            else {
+                usage(argv[0]);
+                return 2;
+            }
             break;
-        case OPT_AC3: o.ac3 = 1; break;
-        case OPT_PAL: o.pal = 1; break;
-        case 'b': o.kbps = (int)(atof(optarg) * 1000); break;
-        case 'p': o.peak_kbps = (int)(atof(optarg) * 1000); break;
-        case OPT_VBR: o.rate_mode = HDPVR_VBR_PEAK; break;
-        case OPT_BOOST: o.audio_boost = 1; break;
-        case OPT_BRI: o.brightness = atoi(optarg); break;
-        case OPT_CON: o.contrast = atoi(optarg); break;
-        case OPT_HUE: o.hue = atoi(optarg); break;
-        case OPT_SAT: o.saturation = atoi(optarg); break;
-        case OPT_SHA: o.sharpness = atoi(optarg); break;
-        case 't': seconds = atof(optarg); break;
-        case OPT_INFO: info = 1; break;
-        case OPT_X264: x264 = 1; break;
-        case 'v': hdpvr_set_verbose(++verbose); break;
-        default: usage(argv[0]); return c == 'h' ? 0 : 2;
+        case OPT_AC3:
+            o.ac3 = 1;
+            break;
+        case OPT_PAL:
+            o.pal = 1;
+            break;
+        case 'b':
+            o.kbps = (int)(atof(optarg) * 1000);
+            break;
+        case 'p':
+            o.peak_kbps = (int)(atof(optarg) * 1000);
+            break;
+        case OPT_VBR:
+            o.rate_mode = HDPVR_VBR_PEAK;
+            break;
+        case OPT_BOOST:
+            o.audio_boost = 1;
+            break;
+        case OPT_BRI:
+            o.brightness = atoi(optarg);
+            break;
+        case OPT_CON:
+            o.contrast = atoi(optarg);
+            break;
+        case OPT_HUE:
+            o.hue = atoi(optarg);
+            break;
+        case OPT_SAT:
+            o.saturation = atoi(optarg);
+            break;
+        case OPT_SHA:
+            o.sharpness = atoi(optarg);
+            break;
+        case 't':
+            seconds = atof(optarg);
+            break;
+        case OPT_INFO:
+            info = 1;
+            break;
+        case OPT_X264:
+            x264 = 1;
+            break;
+        case 'v':
+            hdpvr_set_verbose(++verbose);
+            break;
+        default:
+            usage(argv[0]);
+            return c == 'h' ? 0 : 2;
         }
     }
 
@@ -160,8 +219,7 @@ int main(int argc, char **argv)
         return 1;
     }
 #ifdef _WIN32
-    if (g_out == stdout)
-        _setmode(_fileno(stdout), _O_BINARY);
+    if (g_out == stdout) _setmode(_fileno(stdout), _O_BINARY);
 #endif
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
@@ -170,14 +228,13 @@ int main(int argc, char **argv)
     if ((r = hdpvr_start(dev, 10000, on_data, NULL))) {
         fprintf(stderr, "hdpvr-capture: %s\n", hdpvr_strerror(r));
         hdpvr_close(dev);
-        if (g_out != stdout)
-            fclose(g_out);
+        if (g_out != stdout) fclose(g_out);
         return 1;
     }
     hdpvr_signal_t s;
     if (hdpvr_get_signal(dev, &s) == 0 && s.width)
-        fprintf(stderr, "hdpvr-capture: recording %dx%d at %d Hz, %.1f Mbit/s, Ctrl-C to stop\n", s.width,
-                s.height, s.fps, o.kbps / 1000.0);
+        fprintf(stderr, "hdpvr-capture: recording %dx%d at %d Hz, %.1f Mbit/s, Ctrl-C to stop\n", s.width, s.height,
+                s.fps, o.kbps / 1000.0);
 
     time_t start = time(NULL);
     while (!g_stop && !g_write_error && (seconds <= 0 || difftime(time(NULL), start) < seconds))
@@ -193,8 +250,7 @@ int main(int argc, char **argv)
         fflush(stdout);
     fprintf(stderr, "hdpvr-capture: %.1f MB in %.0f s%s", bytes / 1e6, difftime(time(NULL), start),
             g_write_error ? ", stopped by a write error" : "");
-    if (restarts)
-        fprintf(stderr, ", encoder restarted %d times", restarts);
+    if (restarts) fprintf(stderr, ", encoder restarted %d times", restarts);
     fputc('\n', stderr);
     if (x264 && !g_write_error) {
         char err[256];

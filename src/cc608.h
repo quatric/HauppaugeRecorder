@@ -33,7 +33,10 @@ static inline double cc608_level(const float *s, int n, double x, double half)
     int cnt = 0;
     if (a < 0) a = 0;
     if (b > n - 1) b = n - 1;
-    for (i = a; i <= b; i++) { sum += s[i]; cnt++; }
+    for (i = a; i <= b; i++) {
+        sum += s[i];
+        cnt++;
+    }
     return cnt ? sum / cnt : 0;
 }
 
@@ -67,24 +70,41 @@ static inline int cc608_slice(const uint8_t *line, int n, double fs, uint8_t out
         double t = 0;
         if (a < 0) a = 0;
         if (b > w - 1) b = w - 1;
-        for (k = a; k <= b; k++) { t += line[k]; c++; }
+        for (k = a; k <= b; k++) {
+            t += line[k];
+            c++;
+        }
         s[i] = (float)(t / c);
     }
 
     /* Black and the 50 IRE level, from the 10th and 97th percentile of the line. */
     memset(hist, 0, sizeof hist);
-    for (i = 0; i < w; i++) hist[(int)(s[i] + 0.5f) & 255]++;
+    for (i = 0; i < w; i++)
+        hist[(int)(s[i] + 0.5f) & 255]++;
     acc = 0;
-    for (i = 0; i < 256; i++) { acc += hist[i]; if (acc >= w / 10) { lo = i; break; } }
+    for (i = 0; i < 256; i++) {
+        acc += hist[i];
+        if (acc >= w / 10) {
+            lo = i;
+            break;
+        }
+    }
     acc = 0;
-    for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= w * 3 / 100) { hi = i; break; } }
+    for (i = 255; i >= 0; i--) {
+        acc += hist[i];
+        if (acc >= w * 3 / 100) {
+            hi = i;
+            break;
+        }
+    }
     amp = hi - lo;
     if (amp < 28) return 0; /* nothing there but noise */
     thr = (lo + hi) / 2.0;
 
     /* Rising edges through the middle, one per clock run-in cycle. */
     for (i = 1; i < w && nx < MAXX; i++) {
-        if (s[i] < thr - amp * 0.2) armed = 1;
+        if (s[i] < thr - amp * 0.2)
+            armed = 1;
         else if (armed && s[i] >= thr && s[i - 1] < thr) {
             cross[nx++] = (i - 1) + (thr - s[i - 1]) / (s[i] - s[i - 1]);
             armed = 0;
@@ -102,7 +122,12 @@ static inline int cc608_slice(const uint8_t *line, int n, double fs, uint8_t out
             for (m = pos + 1; m < nx; m++) {
                 double d = cross[m] - (base + k * spb);
                 if (d > tol) break;
-                if (d >= -tol) { found = 1; pos = m; sum += cross[m] - k * spb; break; }
+                if (d >= -tol) {
+                    found = 1;
+                    pos = m;
+                    sum += cross[m] - k * spb;
+                    break;
+                }
             }
             ok = found;
         }
@@ -118,7 +143,8 @@ static inline int cc608_slice(const uint8_t *line, int n, double fs, uint8_t out
             if (cc608_level(s, w, c0 + 8.0 * spb, half) > thr) continue;
             if (cc608_level(s, w, c0 + 9.0 * spb, half) <= thr) continue;
             if (c0 + 25.3 * spb >= w) continue;
-            for (q = 0; q < 16; q++) bits[q] = cc608_level(s, w, c0 + (10.0 + q) * spb, half) > thr;
+            for (q = 0; q < 16; q++)
+                bits[q] = cc608_level(s, w, c0 + (10.0 + q) * spb, half) > thr;
             out[0] = out[1] = 0;
             for (q = 0; q < 8; q++) {
                 out[0] |= (uint8_t)(bits[q] << q);
@@ -138,18 +164,28 @@ static inline int cc608_slice(const uint8_t *line, int n, double fs, uint8_t out
  */
 static inline int cc608_pack_a53(uint8_t *out, const uint8_t *f1, const uint8_t *f2)
 {
-    static const uint8_t null_pair[2] = { 0x80, 0x80 };
+    static const uint8_t null_pair[2] = {0x80, 0x80};
     int n = 0;
     if (!f1) f1 = null_pair;
     if (!f2) f2 = null_pair;
-    out[n++] = 0x00; out[n++] = 0x00; out[n++] = 0x01; out[n++] = 0xB2; /* user_data_start_code */
-    out[n++] = 'G'; out[n++] = 'A'; out[n++] = '9'; out[n++] = '4';
-    out[n++] = 0x03;        /* user_data_type_code: cc_data */
-    out[n++] = 0x40 | 2;    /* process_cc_data_flag, cc_count = 2 */
-    out[n++] = 0xFF;        /* em_data */
-    out[n++] = 0xFC; out[n++] = f1[0]; out[n++] = f1[1]; /* cc_valid, NTSC line 21 field 1 */
-    out[n++] = 0xFD; out[n++] = f2[0]; out[n++] = f2[1]; /* field 2 */
-    out[n++] = 0xFF;        /* marker_bits */
+    out[n++] = 0x00;
+    out[n++] = 0x00;
+    out[n++] = 0x01;
+    out[n++] = 0xB2; /* user_data_start_code */
+    out[n++] = 'G';
+    out[n++] = 'A';
+    out[n++] = '9';
+    out[n++] = '4';
+    out[n++] = 0x03;     /* user_data_type_code: cc_data */
+    out[n++] = 0x40 | 2; /* process_cc_data_flag, cc_count = 2 */
+    out[n++] = 0xFF;     /* em_data */
+    out[n++] = 0xFC;
+    out[n++] = f1[0];
+    out[n++] = f1[1]; /* cc_valid, NTSC line 21 field 1 */
+    out[n++] = 0xFD;
+    out[n++] = f2[0];
+    out[n++] = f2[1]; /* field 2 */
+    out[n++] = 0xFF;  /* marker_bits */
     return n;
 }
 
