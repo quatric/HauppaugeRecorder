@@ -6,6 +6,7 @@ files hold PNGs, which those Finders do not understand.
     scripts/make-legacy-icns.py resources/AppIcon.icns resources/AppIcon-legacy.icns
 (the input may be any image macOS's sips or Pillow can read)
 """
+
 import io
 import struct
 import subprocess
@@ -41,16 +42,21 @@ def load(path: str) -> Image.Image:
         return Image.open(path).convert("RGBA")
     except Exception:
         with tempfile.NamedTemporaryFile(suffix=".png") as t:
-            subprocess.run(["sips", "-s", "format", "png", path, "--out", t.name], check=True,
-                           stdout=subprocess.DEVNULL)
+            subprocess.run(
+                ["sips", "-s", "format", "png", path, "--out", t.name], check=True, stdout=subprocess.DEVNULL
+            )
             return Image.open(io.BytesIO(open(t.name, "rb").read())).convert("RGBA")
 
 
 def main() -> None:
     src = load(sys.argv[1])
     chunks = []
-    for size, rgb_type, mask_type in ((16, b"is32", b"s8mk"), (32, b"il32", b"l8mk"), (48, b"ih32", b"h8mk"),
-                                      (128, b"it32", b"t8mk")):
+    for size, rgb_type, mask_type in (
+        (16, b"is32", b"s8mk"),
+        (32, b"il32", b"l8mk"),
+        (48, b"ih32", b"h8mk"),
+        (128, b"it32", b"t8mk"),
+    ):
         img = src.resize((size, size), Image.LANCZOS)
         r, g, b, a = img.split()
         data = (b"\0\0\0\0" if rgb_type == b"it32" else b"") + rle(r.tobytes()) + rle(g.tobytes()) + rle(b.tobytes())

@@ -3,3 +3,4 @@
 vendor
 src/au8522_init.h
 src/au8522_regs.h
+scripts/gen-au8522.py
