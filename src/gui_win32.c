@@ -911,8 +911,9 @@ static void toggle_fullscreen(void)
 /* Runs hdpvr-driver.exe (next to this program) elevated and waits for it. */
 static void run_driver_installer(void)
 {
-    wchar_t exe[MAX_PATH];
-    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    wchar_t exe[MAX_PATH + 32];
+    DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
     wchar_t *slash = wcsrchr(exe, L'\\');
     if (slash) slash[1] = 0;
     wcscat(exe, L"hdpvr-driver.exe");

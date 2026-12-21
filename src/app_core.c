@@ -1858,7 +1858,8 @@ static int write_png(const char *path, const uint8_t *rgb, int w, int h)
     png_chunk(f, "IEND", NULL, 0);
     free(z);
     free(raw);
-    return fclose(f) ? -1 : 0;
+    int bad = ferror(f); /* a full disk */
+    return (fclose(f) || bad) ? -1 : 0;
 }
 
 int app_snapshot(app_t *a, const char *folder, char *path, int pathlen, char *err, int errlen)
