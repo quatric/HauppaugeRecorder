@@ -1391,9 +1391,12 @@ static void *stop_thread(void *arg)
         fprintf(stderr, APP_NAME ": %llu bytes were dropped because the disk was too slow\n",
                 (unsigned long long)dropped);
     if (j->done) j->done(j->user, ok, j->path);
-    if (ok && app_setting_int("x264_copy", 0)) {
+    char upscale[32];
+    app_setting_str("upscale", upscale, sizeof(upscale), ""); /* a size asks for the copy too */
+    if (ok && (app_setting_int("x264_copy", 0) || upscale[0])) {
         char err[256];
-        if (dec_x264_copy(j->path, err, (int)sizeof(err))) fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
+        if (dec_x264_copy(j->path, upscale, err, (int)sizeof(err)))
+            fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
     }
     free(j);
     return NULL;

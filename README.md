@@ -51,6 +51,12 @@ change the HD PVR's encoder live, so recordings carry them too; Reset Picture re
 
 **Stop after** ends a recording by itself after a time you choose (default: no limit): pick 5 minutes up to 12 hours (4, 6, 8, 10 and 12 hours match VHS tape lengths), or type your own (`45`, `90 min`, `2h`, `1:30`).
 
+**x264 size** (HD PVR) makes the x264 `.mp4` copy scaled to 720p, 1080p, 4K or a custom WIDTHxHEIGHT: the list in
+the Mac window, **File ▸ Upscale H.264 Recordings** on Windows and older Macs, the Size button on Linux, or
+`--upscale SIZE` on the command line. The copy is made after the recording stops; the `.ts` stays as the box encoded
+it. A preset follows the picture's shape; a custom size gets black bars where the shape differs. On Linux, type a
+custom size into `settings.ini` as `upscale=1280x960`.
+
 ## WinTV analog tuners (HVR-950Q): captions in the recording
 
 The app also records from the **Hauppauge WinTV HVR-950Q** (and other WDM analog tuners): pick **WinTV tuner** in the

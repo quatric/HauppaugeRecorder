@@ -14,6 +14,7 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include "app_core.h"
+#include "upscale.h"
 #include "updater.h"
 #include "hdpvr.h"
 
@@ -470,6 +471,7 @@ static app_t *g_app;
     volatile int _showing; /* a frame is on its way to the main thread */
 
     NSPopUpButton *_inputPopup, *_audioPopup, *_qualityPopup;
+    NSPopUpButton *_sizePopup;
     NSComboBox *_stopAfterPopup;
     NSSlider *_volumeSlider;
     NSButton *_x264Check;
@@ -605,6 +607,12 @@ static app_t *g_app;
     [self updateFolderButton];
 
     /* three short rows rather than two long ones, so the window can be narrow */
+    _sizePopup = [NSPopUpButton new];
+    [self fillSizePopup];
+    _sizePopup.target = self;
+    _sizePopup.action = @selector(sizeChanged:);
+    _sizePopup.toolTip = @"Also make an x264 .mp4 scaled to this size next to the recording (HD PVR).";
+
     Box *row1 = stack(@[
         [self label:@"Input"], _inputPopup, _palCheck, [self label:@"Audio"], _audioPopup,
         [self label:@"Quality"], _qualityPopup, _x264Check
@@ -663,10 +671,11 @@ static app_t *g_app;
     }
     _stopAfterPopup.toolTip = @"Stop the recording by itself after this long. Pick a time, or type your own: 45, 2h, 1:30...";
 
-    Box *rowOpt = stack(@[ _wideCheck, _previewCheck, [self label:@"Save to"], _folderButton,
+    Box *rowOpt = stack(@[ _wideCheck, _previewCheck, [self label:@"x264 size"], _sizePopup, [self label:@"Save to"], _folderButton,
                            [self label:@"Stop after"], _stopAfterPopup ]);
     rowOpt.spacing = 8;
     [rowOpt setGap:16 afterView:_previewCheck];
+    [rowOpt setGap:16 afterView:_sizePopup];
     [rowOpt setGap:16 afterView:_folderButton];
 
     Box *row2 = stack(@[ _recordButton, _timeLabel, meters, _monitorCheck, _volumeSlider, _statusLabel ]);
@@ -847,6 +856,49 @@ static app_t *g_app;
     [_qualityPopup itemAtIndex:3].title = [NSString stringWithFormat:@"Custom (%g Mbit/s)…", app_setting_int("custom_kbps", 8000) / 1000.0];
 }
 
+/* The upscaling choices; only H.264 has them. */
+- (void)fillSizePopup
+{
+    NSString *spec = [NSUserDefaults.standardUserDefaults stringForKey:@"upscale"] ?: @"";
+    int choice = upscale_choice(spec.UTF8String);
+    [_sizePopup removeAllItems];
+    for (int i = 0; i < UPSCALE_CHOICES; i++)
+        [_sizePopup addItemWithTitle:@(upscale_choice_names[i])];
+    if (choice == UPSCALE_CUSTOM)
+        [_sizePopup itemAtIndex:choice].title = [NSString stringWithFormat:@"Custom (%@)...", spec];
+    [_sizePopup selectItemAtIndex:choice];
+    _sizePopup.enabled = !app_is_recording(g_app);
+    [_bar refit];
+}
+
+- (void)sizeChanged:(id)sender
+{
+    NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
+    NSInteger choice = _sizePopup.indexOfSelectedItem;
+    if (choice != UPSCALE_CUSTOM) {
+        [ud setObject:@(upscale_choice_specs[choice]) forKey:@"upscale"];
+    } else {
+        NSAlert *a = [NSAlert new];
+        a.messageText = @"Custom recording size";
+        a.informativeText = @"WIDTHxHEIGHT, from 160x120 to 7680x4320. Black bars fill what the picture does not.";
+        NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 160, 24)];
+        NSString *old = [ud stringForKey:@"upscale"] ?: @"";
+        f.stringValue = upscale_choice(old.UTF8String) == UPSCALE_CUSTOM ? old : @"1280x960";
+        a.accessoryView = f;
+        [a addButtonWithTitle:@"OK"];
+        [a addButtonWithTitle:@"Cancel"];
+        a.window.initialFirstResponder = f;
+        if ([a runModal] == NSAlertFirstButtonReturn) {
+            upscale_t u;
+            if (upscale_parse(f.stringValue.UTF8String, 4, 3, &u) == 1)
+                [ud setObject:f.stringValue forKey:@"upscale"];
+            else
+                NSBeep();
+        }
+    }
+    [self fillSizePopup];
+}
+
 - (void)x264Changed:(id)sender
 {
     app_set_setting_int("x264_copy", _x264Check.state == NSControlStateValueOn);
@@ -1015,7 +1067,7 @@ static app_t *g_app;
     _recordButton.title = @"Stop";
     [_bar refit];
     set_symbol(_recordButton, @"stop.circle.fill", nil);
-    _inputPopup.enabled = _audioPopup.enabled = _qualityPopup.enabled = _folderButton.enabled = NO;
+    _inputPopup.enabled = _audioPopup.enabled = _qualityPopup.enabled = _folderButton.enabled = _sizePopup.enabled = NO;
     [self updatePal];
     _preview.badge.hidden = NO;
 }
@@ -1045,7 +1097,7 @@ static void rec_done(void *user, int ok, const char *path)
     _recordButton.title = @"Record";
     [_bar refit];
     set_symbol(_recordButton, @"record.circle", nil);
-    _inputPopup.enabled = _audioPopup.enabled = _qualityPopup.enabled = _folderButton.enabled = YES;
+    _inputPopup.enabled = _audioPopup.enabled = _qualityPopup.enabled = _folderButton.enabled = _sizePopup.enabled = YES;
     [self updatePal];
     _preview.badge.hidden = YES;
     if (ok) {

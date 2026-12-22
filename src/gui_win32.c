@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "upscale.h"
 #include "updater.h"
 #include "hdpvr.h"
 
@@ -66,6 +67,8 @@ enum {
     IDM_OPEN_FOLDER,
     IDM_EXIT,
     IDM_FULLSCREEN,
+    IDM_UPSCALE,
+    IDM_UPSCALE_LAST = IDM_UPSCALE + UPSCALE_CHOICES - 1,
     IDM_ESCAPE,
     IDM_PICTURE,
     TIMER_FRAME = 1,
@@ -85,7 +88,7 @@ static struct {
     int tv; /* 1: the WinTV tuner is the device, 0: the HD PVR */
     HFONT font, time_font, badge_font, msg_font;
     HBRUSH bar_brush;
-    HMENU menu;
+    HMENU menu, upscale_menu;
     int dpi;
     app_t *app;
     uint32_t *frame;
@@ -463,6 +466,18 @@ static void show_picture(void)
     pic_sync();
 }
 
+static void sync_upscale_menu(void)
+{
+    char spec[32];
+    wchar_t wt[64] = L"Custom size...";
+    app_setting_str("upscale", spec, sizeof(spec), "");
+    int choice = upscale_choice(spec);
+    if (choice == UPSCALE_CUSTOM) swprintf(wt, 64, L"Custom (%hs)...", spec);
+    ModifyMenuW(G.upscale_menu, IDM_UPSCALE + UPSCALE_CUSTOM, MF_BYCOMMAND | MF_STRING, IDM_UPSCALE + UPSCALE_CUSTOM,
+                wt);
+    CheckMenuRadioItem(G.upscale_menu, IDM_UPSCALE, IDM_UPSCALE + UPSCALE_CUSTOM, IDM_UPSCALE + choice, MF_BYCOMMAND);
+}
+
 static void build_menu(void)
 {
     HMENU file = CreatePopupMenu(), view = CreatePopupMenu(), adv = CreatePopupMenu();
@@ -471,6 +486,13 @@ static void build_menu(void)
     AppendMenuW(file, MF_SEPARATOR, 0, NULL);
     AppendMenuW(file, MF_STRING, IDM_CHOOSE_FOLDER, L"Choose Recording &Folder\x2026");
     AppendMenuW(file, MF_STRING, IDM_OPEN_FOLDER, L"&Open Recordings Folder");
+    G.upscale_menu = CreatePopupMenu();
+    for (int i = 0; i < UPSCALE_CHOICES; i++) {
+        wchar_t wn[64];
+        MultiByteToWideChar(CP_UTF8, 0, upscale_choice_names[i], -1, wn, 64);
+        AppendMenuW(G.upscale_menu, MF_STRING, IDM_UPSCALE + i, wn);
+    }
+    AppendMenuW(file, MF_POPUP, (UINT_PTR)G.upscale_menu, L"&Upscale H.264 Recordings");
     AppendMenuW(file, MF_SEPARATOR, 0, NULL);
     AppendMenuW(file, MF_STRING, IDM_EXIT, L"E&xit");
     AppendMenuW(view, MF_STRING, IDM_FULLSCREEN, L"&Full Screen\tF11");
@@ -482,6 +504,7 @@ static void build_menu(void)
     AppendMenuW(G.menu, MF_POPUP, (UINT_PTR)view, L"&View");
     AppendMenuW(G.menu, MF_POPUP, (UINT_PTR)adv, L"&Advanced");
     SetMenu(G.wnd, G.menu);
+    sync_upscale_menu();
 }
 
 /* ---- actions ---- */
@@ -561,6 +584,8 @@ static void set_recording_ui(int recording)
     ModifyMenuW(G.menu, IDM_RECORD, MF_BYCOMMAND | MF_STRING, IDM_RECORD,
                 recording ? L"&Stop Recording\tCtrl+R" : L"&Start Recording\tCtrl+R");
     update_enabled();
+    for (int i = 0; i < UPSCALE_CHOICES; i++)
+        EnableMenuItem(G.upscale_menu, IDM_UPSCALE + i, MF_BYCOMMAND | (recording ? MF_GRAYED : MF_ENABLED));
 }
 
 static void rec_done(void *user, int ok, const char *path)
@@ -772,8 +797,8 @@ static LRESULT CALLBACK ask_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(h, msg, wp, lp);
 }
 
-/* Asks for a number between lo and hi (in `*v`, which holds the suggestion); 0 if cancelled. */
-static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, double *v, double lo, double hi)
+/* Asks for a line of text (in `text`, 32 characters, which holds the suggestion); 0 if cancelled. */
+static int ask_text(HWND parent, const wchar_t *title, const wchar_t *prompt, wchar_t *text)
 {
     static int registered;
     HINSTANCE inst = GetModuleHandleW(NULL);
@@ -793,13 +818,11 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     ask.wnd = CreateWindowExW(WS_EX_DLGMODALFRAME, L"NumberPrompt", title, WS_POPUP | WS_CAPTION | WS_SYSMENU,
                               pr.left + ((pr.right - pr.left) - w) / 2, pr.top + ((pr.bottom - pr.top) - h) / 2, w, h,
                               parent, NULL, inst, NULL);
-    wchar_t cur[32];
-    swprintf(cur, 32, L"%g", *v);
     HWND kid[4];
     kid[0] = CreateWindowExW(0, L"STATIC", prompt, WS_CHILD | WS_VISIBLE, S(12), S(10), S(280), S(20), ask.wnd, NULL,
                              inst, NULL);
     ask.edit = kid[1] =
-        CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", cur, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12),
+        CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, S(12),
                         S(34), S(280), S(24), ask.wnd, NULL, inst, NULL);
     kid[2] = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(130), S(70),
                              S(78), S(26), ask.wnd, (HMENU)(INT_PTR)IDOK, inst, NULL);
@@ -822,9 +845,43 @@ static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, 
     DestroyWindow(ask.wnd);
     SetForegroundWindow(parent);
     if (!ask.ok) return 0;
-    double x = wcstod(ask.text, NULL);
+    wcsncpy(text, ask.text, 31);
+    text[31] = 0;
+    return 1;
+}
+
+/* Asks for a number between lo and hi (in `*v`, which holds the suggestion); 0 if cancelled. */
+static int ask_number(HWND parent, const wchar_t *title, const wchar_t *prompt, double *v, double lo, double hi)
+{
+    wchar_t cur[32];
+    swprintf(cur, 32, L"%g", *v);
+    if (!ask_text(parent, title, prompt, cur)) return 0;
+    double x = wcstod(cur, NULL);
     *v = x < lo ? lo : x > hi ? hi : x;
     return 1;
+}
+
+static void choose_upscale(HWND h, int choice)
+{
+    char spec[32] = "";
+    if (choice != UPSCALE_CUSTOM) {
+        app_set_setting_str("upscale", upscale_choice_specs[choice]);
+    } else {
+        upscale_t u;
+        wchar_t cur[32];
+        app_setting_str("upscale", spec, sizeof(spec), "");
+        const char *start = upscale_choice(spec) == UPSCALE_CUSTOM ? spec : "1280x960";
+        MultiByteToWideChar(CP_UTF8, 0, start, -1, cur, 32);
+        if (!ask_text(h, L"Custom recording size", L"WIDTHxHEIGHT (160x120 to 7680x4320):", cur)) return;
+        WideCharToMultiByte(CP_UTF8, 0, cur, -1, spec, sizeof(spec), NULL, NULL);
+        if (upscale_parse(spec, 4, 3, &u) != 1) {
+            MessageBoxW(h, L"That is not a size. Type it as WIDTHxHEIGHT, for example 1280x960.",
+                        L"Custom recording size", MB_ICONWARNING);
+            return;
+        }
+        app_set_setting_str("upscale", spec);
+    }
+    sync_upscale_menu();
 }
 
 static void source_changed(void)
@@ -1073,6 +1130,10 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if ((HWND)lp == G.volume) app_set_volume(G.app, (int)SendMessageW(G.volume, TBM_GETPOS, 0, 0));
         return 0;
     case WM_COMMAND:
+        if (LOWORD(wp) >= IDM_UPSCALE && LOWORD(wp) <= IDM_UPSCALE_LAST) {
+            choose_upscale(h, LOWORD(wp) - IDM_UPSCALE);
+            return 0;
+        }
         switch (LOWORD(wp)) {
         case ID_INPUT:
         case ID_TVSRC:

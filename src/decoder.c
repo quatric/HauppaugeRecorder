@@ -1,5 +1,6 @@
 /* ffmpeg decoder child processes; see decoder.h. */
 #include "decoder.h"
+#include "upscale.h"
 #include "sink.h"
 
 #include <errno.h>
@@ -452,8 +453,15 @@ static void noop_out(const uint8_t *d, size_t n, void *u)
     (void)d, (void)n, (void)u;
 }
 
-int dec_x264_copy(const char *ts, char *err, int errlen)
+int dec_x264_copy(const char *ts, const char *upscale, char *err, int errlen)
 {
+    char scale[300] = "", vf[384] = "yadif=mode=send_frame:parity=auto:deint=interlaced";
+    int upscaled = upscale_filter_any(upscale, scale, sizeof(scale));
+    if (upscaled < 0) {
+        snprintf(err, (size_t)errlen, "The upscaling size is not valid (use 720p, 1080p, 4k or WIDTHxHEIGHT)");
+        return -1;
+    }
+    if (upscaled) snprintf(vf + strlen(vf), sizeof(vf) - strlen(vf), ",%s", scale);
     char mp4[1100];
     snprintf(mp4, sizeof(mp4), "%s", ts);
     char *dot = strrchr(mp4, '.');
@@ -470,7 +478,7 @@ int dec_x264_copy(const char *ts, char *err, int errlen)
                           "-map",
                           "0:a:0?",
                           "-vf",
-                          "yadif=mode=send_frame:parity=auto:deint=interlaced",
+                          vf,
                           "-c:v",
                           "libx264",
                           "-preset",

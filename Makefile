@@ -69,6 +69,9 @@ app: $(BUILD)/hdpvr-capture-app resources/Info.plist resources/AppIcon.icns $(if
 	codesign --force --sign - "$(APP)"
 
 # engine test without a device: plays a recorded transport stream through it
+$(BUILD)/test_upscale: tests/test_upscale.c src/upscale.h | $(BUILD)
+	$(CC) $(CFLAGS) -o $@ tests/test_upscale.c
+
 $(BUILD)/test_engine: tests/test_engine.c $(ENGINE) $(LIBUSB)
 	$(CC) $(CFLAGS) $^ $(SYSLIBS) -o $@
 
@@ -76,7 +79,8 @@ $(BUILD)/test_crashreport: tests/test_crashreport.c src/crashreport.h | $(BUILD)
 	$(CC) $(CFLAGS) $< -o $@
 test-crashreport: $(BUILD)/test_crashreport
 	$(BUILD)/test_crashreport
-test: $(BUILD)/test_engine
+test: $(BUILD)/test_engine $(BUILD)/test_upscale
+	$(BUILD)/test_upscale
 	@[ -n "$(SAMPLE)" ] || { echo "make test SAMPLE=recording.ts"; exit 1; }
 	mkdir -p $(BUILD)/test-out
 	HDPVR_FFMPEG=$${HDPVR_FFMPEG:-$(CURDIR)/$(FFMPEG)} HDPVR_REPLAY="$(SAMPLE)" $(BUILD)/test_engine $(BUILD)/test-out

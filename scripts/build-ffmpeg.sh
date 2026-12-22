@@ -50,7 +50,7 @@ FEATURES="--disable-everything --disable-autodetect --disable-doc --disable-debu
   --enable-encoder=rawvideo,pcm_s16le,pcm_s16be,mpeg2video,mp2,ac3,aac
   --enable-muxer=rawvideo,pcm_s16le,pcm_s16be,mpeg2video,mpeg1system,mpegts,mp4
   --enable-bsf=setts,aac_adtstoasc
-  --enable-filter=yadif,scale,fps,format,null,anull,aformat,aresample,setfield"
+  --enable-filter=yadif,scale,fps,format,null,anull,aformat,aresample,setfield,pad,setsar"
 
 case $TARGET in
 macos-*)

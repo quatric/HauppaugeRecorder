@@ -8,6 +8,7 @@
  */
 #define _GNU_SOURCE
 #include "app_core.h"
+#include "upscale.h"
 #include "updater.h"
 
 #include <dlfcn.h>
@@ -581,6 +582,7 @@ static void *update_thread(void *unused)
 
 enum {
     B_RECORD,
+    B_UPSCALE,
     B_SNAP,
     B_INPUT,
     B_AUDIO,
@@ -728,6 +730,12 @@ static void press(int b)
     case B_STOPAFTER:
         next_stop_preset();
         break;
+    case B_UPSCALE: { /* original, 720p, 1080p, 4K; a custom size is set in settings.ini */
+        char spec[32];
+        if (app_is_recording(G.app)) break;
+        app_setting_str("upscale", spec, sizeof(spec), "");
+        app_set_setting_str("upscale", upscale_choice_specs[(upscale_choice(spec) + 1) % UPSCALE_CUSTOM]);
+    } break;
     case B_FOLDER:
         if (!rec) choose_folder();
         break;
@@ -797,6 +805,13 @@ static void draw_bar(void)
     x += 76;
     button(d, B_OPEN, x, 36, 56, "Open", 0, 1);
     x += 64;
+    {
+        char spec[32], label[48];
+        app_setting_str("upscale", spec, sizeof(spec), "");
+        snprintf(label, sizeof(label), "Size: %s", upscale_choice(spec) ? spec : "original");
+        button(d, B_UPSCALE, x, 36, 104, label, upscale_choice(spec) != 0, !rec);
+        x += 110;
+    }
     bar_end(d, rec, x);
 }
 

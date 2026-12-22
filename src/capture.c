@@ -5,6 +5,7 @@
  *   hdpvr-capture -o - | ffplay -         watch it live
  */
 #include "decoder.h"
+#include "upscale.h"
 #include "hdpvr.h"
 
 #include <getopt.h>
@@ -52,12 +53,26 @@ static void usage(const char *argv0)
             "  -t, --time SECONDS       stop after this many seconds\n"
             "      --x264-copy          afterwards also make a smaller x264 .mp4 next to the file (needs -o FILE;\n"
             "                           it cannot add detail the HD PVR's encoder left out)\n"
+            "      --upscale SIZE       the x264 copy scaled to 720p, 1080p, 4k or WIDTHxHEIGHT\n"
             "      --info               print device and signal information and exit\n"
             "  -v, --verbose            more logging (repeat for USB traces)\n",
             argv0);
 }
 
-enum { OPT_AC3 = 256, OPT_PAL, OPT_VBR, OPT_INFO, OPT_BOOST, OPT_BRI, OPT_CON, OPT_HUE, OPT_SAT, OPT_SHA, OPT_X264 };
+enum {
+    OPT_AC3 = 256,
+    OPT_PAL,
+    OPT_VBR,
+    OPT_INFO,
+    OPT_BOOST,
+    OPT_BRI,
+    OPT_CON,
+    OPT_HUE,
+    OPT_SAT,
+    OPT_SHA,
+    OPT_X264,
+    OPT_UPSCALE
+};
 
 #include "crashreport.h"
 
@@ -82,6 +97,7 @@ int main(int argc, char **argv)
         {"saturation", required_argument, 0, OPT_SAT},
         {"sharpness", required_argument, 0, OPT_SHA},
         {"x264-copy", no_argument, 0, OPT_X264},
+        {"upscale", required_argument, 0, OPT_UPSCALE},
         {"verbose", no_argument, 0, 'v'},
         {"help", no_argument, 0, 'h'},
         {0, 0, 0, 0},
@@ -91,6 +107,7 @@ int main(int argc, char **argv)
     const char *outpath = "-";
     double seconds = 0;
     int info = 0, verbose = 0, x264 = 0, c;
+    const char *upscale = NULL;
     while ((c = getopt_long(argc, argv, "o:i:a:b:p:t:vh", longopts, NULL)) != -1) {
         switch (c) {
         case 'o':
@@ -162,6 +179,10 @@ int main(int argc, char **argv)
         case OPT_X264:
             x264 = 1;
             break;
+        case OPT_UPSCALE:
+            upscale = optarg;
+            x264 = 1;
+            break;
         case 'v':
             hdpvr_set_verbose(++verbose);
             break;
@@ -173,6 +194,11 @@ int main(int argc, char **argv)
 
     if (x264 && !strcmp(outpath, "-")) {
         fprintf(stderr, "hdpvr-capture: --x264-copy needs -o FILE, not stdout\n");
+        return 2;
+    }
+    upscale_t size;
+    if (upscale && upscale_parse(upscale, 16, 9, &size) < 0) { /* before the recording, not after it */
+        fprintf(stderr, "hdpvr-capture: --upscale takes 720p, 1080p, 4k or WIDTHxHEIGHT\n");
         return 2;
     }
     hdpvr_t *dev;
@@ -255,7 +281,7 @@ int main(int argc, char **argv)
     if (x264 && !g_write_error) {
         char err[256];
         fprintf(stderr, "hdpvr-capture: making the x264 copy...\n");
-        if (dec_x264_copy(outpath, err, (int)sizeof(err)))
+        if (dec_x264_copy(outpath, upscale, err, (int)sizeof(err)))
             fprintf(stderr, "hdpvr-capture: x264 copy failed: %s\n", err);
     }
     return g_write_error ? 1 : 0;

@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "upscale.h"
 #include "updater.h"
 #include "hdpvr.h"
 
@@ -244,6 +245,7 @@ static NSSlider *g_picSlider[5];
     PreviewView *_preview;
     NSView *_bar;
     NSPopUpButton *_input, *_audio, *_quality;
+    NSMenu *_upscaleMenu;
     NSComboBox *_stopAfter;
     NSSlider *_volume;
     NSButton *_pal, *_wide, *_previewCheck, *_monitor, *_record, *_folderButton;
@@ -450,6 +452,54 @@ static void rec_done(void *user, int ok, const char *path);
     [bar addItem:advItem];
 }
 
+/* ---- upscaled H.264 recordings ---- */
+
+- (void)syncUpscaleMenu
+{
+    char spec[32];
+    int i, choice;
+    app_setting_str("upscale", spec, sizeof(spec), "");
+    choice = upscale_choice(spec);
+    for (i = 0; i < [_upscaleMenu numberOfItems]; i++)
+        [[_upscaleMenu itemAtIndex:i] setState:i == choice ? NSOnState : NSOffState];
+    [[_upscaleMenu itemAtIndex:UPSCALE_CUSTOM]
+        setTitle:choice == UPSCALE_CUSTOM ? [NSString stringWithFormat:@"Custom (%s)...", spec]
+                                          : [NSString stringWithUTF8String:upscale_choice_names[UPSCALE_CUSTOM]]];
+}
+
+- (void)upscaleChosen:(id)sender
+{
+    int choice = (int)[_upscaleMenu indexOfItem:sender];
+    if (choice < 0 || app_is_recording(g_app))
+        return;
+    if (choice != UPSCALE_CUSTOM) {
+        app_set_setting_str("upscale", upscale_choice_specs[choice]);
+    } else {
+        char spec[32];
+        upscale_t u;
+        NSAlert *a = [[[NSAlert alloc] init] autorelease];
+        NSTextField *f = [[[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 160, 22)] autorelease];
+        app_setting_str("upscale", spec, sizeof(spec), "");
+        [f setStringValue:upscale_choice(spec) == UPSCALE_CUSTOM ? [NSString stringWithUTF8String:spec] : @"1280x960"];
+        [a setMessageText:@"Custom recording size"];
+        [a setInformativeText:@"WIDTHxHEIGHT, from 160x120 to 7680x4320."];
+        if (![a respondsToSelector:@selector(setAccessoryView:)]) { /* before 10.5 */
+            NSBeep();
+            return;
+        }
+        [a setAccessoryView:f];
+        [a addButtonWithTitle:@"OK"];
+        [a addButtonWithTitle:@"Cancel"];
+        if ([a runModal] != NSAlertFirstButtonReturn)
+            return;
+        if (upscale_parse([[f stringValue] UTF8String], 4, 3, &u) == 1)
+            app_set_setting_str("upscale", [[f stringValue] UTF8String]);
+        else
+            NSBeep();
+    }
+    [self syncUpscaleMenu];
+}
+
 - (void)buildMenu
 {
     NSMenu *bar = [[[NSMenu alloc] initWithTitle:@""] autorelease];
@@ -474,6 +524,15 @@ static void rec_done(void *user, int ok, const char *path);
         setTarget:self];
     [file addItem:[NSMenuItem separatorItem]];
     [file addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+    NSMenuItem *upItem = [file addItemWithTitle:@"Upscale H.264 Recordings" action:NULL keyEquivalent:@""];
+    _upscaleMenu = [[[NSMenu alloc] initWithTitle:@"Upscale H.264 Recordings"] autorelease];
+    int u;
+    for (u = 0; u < UPSCALE_CHOICES; u++)
+        [[_upscaleMenu addItemWithTitle:[NSString stringWithUTF8String:upscale_choice_names[u]]
+                                 action:@selector(upscaleChosen:)
+                          keyEquivalent:@""] setTarget:self];
+    [file setSubmenu:_upscaleMenu forItem:upItem];
+    [self syncUpscaleMenu];
     [fileItem setSubmenu:file];
     [bar addItem:fileItem];
 
