@@ -161,3 +161,7 @@ deleted, so a crash that happens to you can be fixed. Nothing is sent when nothi
 It needs nothing installed: it uses the `curl` that comes with macOS, Linux and Windows 10 and later, and on a computer without
 it, or with software too old to reach Sentry (Windows XP and 7, old Macs), nothing is sent and nothing else changes. To switch it
 off, set the environment variable `DO_NOT_TRACK=1` (or `NO_CRASH_REPORT=1`). The code is `src/crashreport.h`.
+
+---
+
+More open-source projects from [quatric software](https://quatricsoftware.com/).
