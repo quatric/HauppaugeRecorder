@@ -589,7 +589,6 @@ enum {
     B_WIDE,
     B_PREVIEW,
     B_MONITOR,
-    B_VOLUME,
     B_X264,
     B_STOPAFTER,
     B_FOLDER,
@@ -717,10 +716,6 @@ static void press(int b)
         app_set_setting_int("monitor", G.monitor);
         G.dirty_bar = 1;
         break;
-    case B_VOLUME: /* 100 -> 75 -> 50 -> 25 -> 0 -> 100 */
-        app_set_volume(G.app, app_volume(G.app) > 0 ? (app_volume(G.app) - 1) / 25 * 25 : 100);
-        G.dirty_bar = 1;
-        break;
     case B_X264: /* after a recording, also make a smaller x264 .mp4 */
         app_set_setting_int("x264_copy", !app_setting_int("x264_copy", 0));
         G.dirty_bar = 1;
@@ -782,9 +777,6 @@ static void draw_bar(void)
     x = 256;
     button(d, B_MONITOR, x, 36, 76, G.monitor ? "Monitor" : "Muted", G.monitor, 1);
     x += 82;
-    snprintf(buf, sizeof(buf), "Vol %d%%", app_volume(G.app));
-    button(d, B_VOLUME, x, 36, 68, buf, 0, 1);
-    x += 74;
     char sl[48];
     app_stop_after_label(G.stop_min, sl, sizeof(sl));
     snprintf(buf, sizeof(buf), "Stop: %s", sl);
