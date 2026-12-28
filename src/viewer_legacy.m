@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#import "picshift_mac.h"
 #include "updater.h"
 #include "hdpvr.h"
 
@@ -449,6 +450,11 @@ static void rec_done(void *user, int ok, const char *path);
     [bar addItem:advItem];
 }
 
+- (void)nudgePicture:(id)sender
+{
+    app_move_picture(g_app, (int)[sender tag]);
+}
+
 - (void)buildMenu
 {
     NSMenu *bar = [[[NSMenu alloc] initWithTitle:@""] autorelease];
@@ -474,6 +480,7 @@ static void rec_done(void *user, int ok, const char *path);
     [file addItem:[NSMenuItem separatorItem]];
     [file addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
     [fileItem setSubmenu:file];
+    picshift_add_menu(file, self);
     [bar addItem:fileItem];
 
     [self buildAdvancedMenu:bar];

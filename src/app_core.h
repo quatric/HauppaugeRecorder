@@ -73,6 +73,11 @@ int app_preview(app_t *a);
  * Applied at once, also while recording (the encoder changes the stream), and kept across restarts. */
 void app_set_picture(app_t *a, int i, int v);
 int app_get_picture(app_t *a, int i); /* the value in effect */
+/* Picture position (picshift.h): a PICSHIFT_* direction moves it one step or centres it; the preview and
+ * snapshots follow at once, and it is remembered. The HD PVR's .ts stays as the box sends it (the x264 copy is
+ * shifted); tuner recordings are shifted. */
+void app_move_picture(app_t *a, int dir);
+
 void app_set_widescreen(app_t *a,
                         int on); /* SD only: preview, snapshots, and the 16:9 flag in recordings started after */
 

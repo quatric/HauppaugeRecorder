@@ -76,7 +76,10 @@ $(BUILD)/test_crashreport: tests/test_crashreport.c src/crashreport.h | $(BUILD)
 	$(CC) $(CFLAGS) $< -o $@
 test-crashreport: $(BUILD)/test_crashreport
 	$(BUILD)/test_crashreport
-test: $(BUILD)/test_engine
+$(BUILD)/test_picshift: tests/test_picshift.c src/picshift.h | $(BUILD)
+	$(CC) $(CFLAGS) $< -o $@
+test: $(BUILD)/test_picshift $(BUILD)/test_engine
+	$(BUILD)/test_picshift
 	@[ -n "$(SAMPLE)" ] || { echo "make test SAMPLE=recording.ts"; exit 1; }
 	mkdir -p $(BUILD)/test-out
 	HDPVR_FFMPEG=$${HDPVR_FFMPEG:-$(CURDIR)/$(FFMPEG)} HDPVR_REPLAY="$(SAMPLE)" $(BUILD)/test_engine $(BUILD)/test-out

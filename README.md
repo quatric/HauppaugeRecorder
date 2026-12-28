@@ -10,6 +10,14 @@ macOS 10.15 (Intel) with an HD PVR 1212 on firmware 0x1e, recording 480i and 480
 component input and 480i from composite, with AAC audio and no dropped packets. S-Video has been
 reported working by a user. 720p and 1080i, AC-3 audio, and the Windows and Linux builds have not been tested on a device yet.
 
+## Picture position
+
+**Picture Position** (View menu (File menu on the old-Mac app)) knocks the picture up, down, left or right when a tape sits off-centre:
+⌘⌥ and the arrow keys on macOS (⌘⌥0 centres), Ctrl+Shift+arrows on Windows and Ctrl+arrows on Linux
+(Ctrl+0 centres). The setting is remembered.
+The preview, snapshots, tuner recordings and the x264 copy move; the HD PVR's `.ts` stays exactly as the box
+encoded it. The command line recorder takes `--shift X,Y` for its x264 copy.
+
 ## Use
 
 ```bash

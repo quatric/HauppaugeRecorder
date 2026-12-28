@@ -3,6 +3,7 @@
 #include "decoder.h"
 #include "hdpvr.h"
 #include "monitor_ring.h"
+#include "picshift.h"
 #include "sink.h"
 #include "tvdev.h"
 #if !defined(__APPLE__) || defined(LEGACY_MAC) /* the old-Mac build plays through Core Audio here */
@@ -115,10 +116,11 @@ struct app {
     int fw, fh, hd;
     uint64_t seq;
     volatile int widescreen;
-    volatile int pic[5];         /* picture controls, -1 = firmware default */
-    volatile int stop_after;     /* minutes, 0 = no limit */
-    volatile int preview;        /* 0: the picture is not decoded (recording and sound go on) */
-    int dec_sw, dec_sh, dec_fps; /* what the decoders were last started for */
+    volatile int pic[5];           /* picture controls, -1 = firmware default */
+    volatile int stop_after;       /* minutes, 0 = no limit */
+    volatile int shift_x, shift_y; /* picture position, see picshift.h */
+    volatile int preview;          /* 0: the picture is not decoded (recording and sound go on) */
+    int dec_sw, dec_sh, dec_fps;   /* what the decoders were last started for */
 
     int16_t ring_frames[RING_FRAMES * 2];
     monitor_ring_t ring;
@@ -451,6 +453,7 @@ static void on_video(const uint8_t *data, size_t len, void *user)
             a->q_count--;
         }
         memcpy(a->q[(a->q_head + a->q_count) % FRAME_QUEUE], data, len);
+        picshift_rgb32(a->q[(a->q_head + a->q_count) % FRAME_QUEUE], a->fw, a->fh, a->shift_x, a->shift_y);
         a->q_count++;
     }
     pthread_mutex_unlock(&a->frame_lock);
@@ -881,6 +884,8 @@ app_t *app_start(int video_input, int audio_input, int quality, int pal)
     a->src.pal = pal != 0;
     a->monitor = 1;
     a->preview = 1;
+    a->shift_x = picshift_clamp(app_setting_int("shift_x", 0));
+    a->shift_y = picshift_clamp(app_setting_int("shift_y", 0));
     a->ring.frames = a->ring_frames;
     a->ring.size = RING_FRAMES;
     a->fw = 1280;
@@ -1073,6 +1078,17 @@ int app_get_picture(app_t *a, int i)
     int d = a->tv ? 128 : hdpvr_picture_default(a->dev, i);
     pthread_mutex_unlock(&a->lock);
     return d;
+}
+
+void app_move_picture(app_t *a, int dir)
+{
+    int x = a->shift_x, y = a->shift_y;
+    picshift_nudge(dir, &x, &y);
+    a->shift_x = x;
+    a->shift_y = y;
+    app_set_setting_int("shift_x", x);
+    app_set_setting_int("shift_y", y);
+    if (a->tv) tv_send(a->tv, "shift %d %d", x, y);
 }
 
 void app_set_preview(app_t *a, int on)
@@ -1380,7 +1396,8 @@ static void *stop_thread(void *arg)
     if (j->done) j->done(j->user, ok, j->path);
     if (ok && app_setting_int("x264_copy", 0)) {
         char err[256];
-        if (dec_x264_copy(j->path, err, (int)sizeof(err))) fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
+        if (dec_x264_copy(j->path, app_setting_int("shift_x", 0), app_setting_int("shift_y", 0), err, (int)sizeof(err)))
+            fprintf(stderr, APP_NAME ": x264 copy failed: %s\n", err);
     }
     free(j);
     return NULL;
@@ -1676,6 +1693,8 @@ app_t *app_start_tv(void)
     pthread_mutex_init(&a->frame_lock, NULL);
     a->monitor = 1;
     a->preview = 1;
+    a->shift_x = picshift_clamp(app_setting_int("shift_x", 0));
+    a->shift_y = picshift_clamp(app_setting_int("shift_y", 0));
     a->ring.frames = a->ring_frames;
     a->ring.size = RING_FRAMES;
     a->fw = 720;
@@ -1699,6 +1718,7 @@ app_t *app_start_tv(void)
     tv_events_t ev = {tv_on_state,   tv_on_frame, tv_on_levels,   tv_on_audio,
                       tv_on_started, tv_on_done,  tv_on_progress, a};
     a->tv = tv_open(&ev);
+    if (a->tv) tv_send(a->tv, "shift %d %d", a->shift_x, a->shift_y);
     if (!a->tv) {
 #if !defined(__APPLE__) || defined(LEGACY_MAC)
         sa_output_stop(a->out);

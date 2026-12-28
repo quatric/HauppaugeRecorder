@@ -14,6 +14,7 @@
 #import <CoreVideo/CoreVideo.h>
 
 #include "app_core.h"
+#import "picshift_mac.h"
 #include "updater.h"
 #include "hdpvr.h"
 
@@ -760,6 +761,11 @@ static app_t *g_app;
     advItem.submenu = adv;
 }
 
+- (void)nudgePicture:(id)sender
+{
+    app_move_picture(g_app, (int)[sender tag]);
+}
+
 - (void)buildMenu
 {
     NSMenu *bar = [NSMenu new];
@@ -788,6 +794,7 @@ static app_t *g_app;
         .keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
     [view addItemWithTitle:@"Show Preview" action:@selector(togglePreview:) keyEquivalent:@"e"];
     [view addItemWithTitle:@"Right-Click Saves Snapshot" action:@selector(toggleRightClickSnapshot:) keyEquivalent:@""];
+    picshift_add_menu(view, self);
     viewItem.submenu = view;
     [self buildAdvancedMenu:bar];
     NSApp.mainMenu = bar;

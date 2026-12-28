@@ -8,6 +8,7 @@
  */
 #define _GNU_SOURCE
 #include "app_core.h"
+#include "picshift.h"
 #include "updater.h"
 
 #include <dlfcn.h>
@@ -483,6 +484,15 @@ static void handle(XEvent *e)
         break;
     case KeyPress: {
         unsigned long k = p_XLookupKeysym(&e->xkey, 0);
+        if (e->xkey.state & 4) { /* Control: picture position (arrows; 0 centres) */
+            /* XK_Left, XK_Up, XK_Right, XK_Down */
+            static const int dirs[4] = {PICSHIFT_LEFT, PICSHIFT_UP, PICSHIFT_RIGHT, PICSHIFT_DOWN};
+            if (k >= 0xff51 && k <= 0xff54)
+                app_move_picture(G.app, dirs[k - 0xff51]);
+            else if (k == '0')
+                app_move_picture(G.app, PICSHIFT_CENTRE);
+            if ((k >= 0xff51 && k <= 0xff54) || k == '0') break;
+        }
         if (k == 'f' || k == 'F' || k == XK_F11 || (k == XK_Escape && G.fullscreen))
             toggle_fullscreen();
         else if (k == '+' || k == '=' || k == 0xffab) /* a custom "Stop after": +/- change it by a minute */

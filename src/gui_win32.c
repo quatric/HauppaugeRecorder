@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "app_core.h"
+#include "picshift_win.h"
 #include "updater.h"
 #include "hdpvr.h"
 
@@ -58,6 +59,7 @@ enum {
     ID_BITRATE,
     ID_LBL_CHAN,
     ID_LBL_MBPS,
+    IDM_SHIFT = 900, /* + PICSHIFT_* */
     IDM_RECORD = 200,
     IDM_SNAPSHOT,
     IDM_RCLICK_SNAP,
@@ -470,6 +472,7 @@ static void build_menu(void)
     AppendMenuW(view, MF_STRING | MF_CHECKED, IDM_RCLICK_SNAP, L"&Right-Click Saves Snapshot");
     AppendMenuW(adv, MF_STRING, IDM_PICTURE, L"&Picture Adjustments\x2026");
     G.rclick_snap = 1;
+    picshift_add_menu(view, IDM_SHIFT);
     G.menu = CreateMenu();
     AppendMenuW(G.menu, MF_POPUP, (UINT_PTR)file, L"&File");
     AppendMenuW(G.menu, MF_POPUP, (UINT_PTR)view, L"&View");
@@ -1063,6 +1066,13 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
+        case IDM_SHIFT + PICSHIFT_CENTRE:
+        case IDM_SHIFT + PICSHIFT_UP:
+        case IDM_SHIFT + PICSHIFT_DOWN:
+        case IDM_SHIFT + PICSHIFT_LEFT:
+        case IDM_SHIFT + PICSHIFT_RIGHT:
+            app_move_picture(G.app, LOWORD(wp) - IDM_SHIFT);
+            return 0;
         case ID_INPUT:
         case ID_TVSRC:
         case ID_AUDIO:
@@ -1288,8 +1298,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     ACCEL acc[] = {{FCONTROL | FVIRTKEY, 'R', IDM_RECORD},
                    {FCONTROL | FVIRTKEY, 'S', IDM_SNAPSHOT},
                    {FVIRTKEY, VK_F11, IDM_FULLSCREEN},
-                   {FVIRTKEY, VK_ESCAPE, IDM_ESCAPE}};
-    HACCEL accel = CreateAcceleratorTableW(acc, 4);
+                   {FVIRTKEY, VK_ESCAPE, IDM_ESCAPE},
+                   PICSHIFT_ACCELS(IDM_SHIFT)};
+    HACCEL accel = CreateAcceleratorTableW(acc, sizeof(acc) / sizeof(acc[0]));
 
     ShowWindow(G.wnd, show);
     upd_win_start(G.wnd, "HauppaugeRecorder");

@@ -37,27 +37,42 @@ static void on_data(const uint8_t *data, size_t len, void *user)
 
 static void usage(const char *argv0)
 {
-    fprintf(stderr,
-            "usage: %s [options]\n"
-            "  -o, --output FILE        transport stream file, - for stdout (default -)\n"
-            "  -i, --input component|svideo|composite   video input (default component)\n"
-            "  -a, --audio back|front|spdif              audio input (default back RCA)\n"
-            "      --ac3                AC-3 audio instead of AAC (newer firmware)\n"
-            "      --pal                50 Hz on the S-Video and composite inputs\n"
-            "  -b, --bitrate MBPS       average video bitrate, 1-13.5 (default 6.5)\n"
-            "  -p, --peak MBPS          peak bitrate for VBR, up to 20.2 (default 9)\n"
-            "      --vbr                variable bitrate (default constant)\n"
-            "      --brightness/--contrast/--hue/--saturation/--sharpness 0..255\n"
-            "      --boost              boost the analog audio\n"
-            "  -t, --time SECONDS       stop after this many seconds\n"
-            "      --x264-copy          afterwards also make a smaller x264 .mp4 next to the file (needs -o FILE;\n"
-            "                           it cannot add detail the HD PVR's encoder left out)\n"
-            "      --info               print device and signal information and exit\n"
-            "  -v, --verbose            more logging (repeat for USB traces)\n",
-            argv0);
+    fprintf(
+        stderr,
+        "usage: %s [options]\n"
+        "  -o, --output FILE        transport stream file, - for stdout (default -)\n"
+        "  -i, --input component|svideo|composite   video input (default component)\n"
+        "  -a, --audio back|front|spdif              audio input (default back RCA)\n"
+        "      --ac3                AC-3 audio instead of AAC (newer firmware)\n"
+        "      --pal                50 Hz on the S-Video and composite inputs\n"
+        "  -b, --bitrate MBPS       average video bitrate, 1-13.5 (default 6.5)\n"
+        "  -p, --peak MBPS          peak bitrate for VBR, up to 20.2 (default 9)\n"
+        "      --vbr                variable bitrate (default constant)\n"
+        "      --brightness/--contrast/--hue/--saturation/--sharpness 0..255\n"
+        "      --boost              boost the analog audio\n"
+        "  -t, --time SECONDS       stop after this many seconds\n"
+        "      --shift X,Y          move the x264 copy's picture X pixels right and Y lines down (even, at most 32)\n"
+        "      --x264-copy          afterwards also make a smaller x264 .mp4 next to the file (needs -o FILE;\n"
+        "                           it cannot add detail the HD PVR's encoder left out)\n"
+        "      --info               print device and signal information and exit\n"
+        "  -v, --verbose            more logging (repeat for USB traces)\n",
+        argv0);
 }
 
-enum { OPT_AC3 = 256, OPT_PAL, OPT_VBR, OPT_INFO, OPT_BOOST, OPT_BRI, OPT_CON, OPT_HUE, OPT_SAT, OPT_SHA, OPT_X264 };
+enum {
+    OPT_AC3 = 256,
+    OPT_PAL,
+    OPT_VBR,
+    OPT_INFO,
+    OPT_BOOST,
+    OPT_BRI,
+    OPT_CON,
+    OPT_HUE,
+    OPT_SAT,
+    OPT_SHA,
+    OPT_X264,
+    OPT_SHIFT
+};
 
 #include "crashreport.h"
 
@@ -82,6 +97,7 @@ int main(int argc, char **argv)
         {"saturation", required_argument, 0, OPT_SAT},
         {"sharpness", required_argument, 0, OPT_SHA},
         {"x264-copy", no_argument, 0, OPT_X264},
+        {"shift", required_argument, 0, OPT_SHIFT},
         {"verbose", no_argument, 0, 'v'},
         {"help", no_argument, 0, 'h'},
         {0, 0, 0, 0},
@@ -90,7 +106,7 @@ int main(int argc, char **argv)
     hdpvr_default_options(&o);
     const char *outpath = "-";
     double seconds = 0;
-    int info = 0, verbose = 0, x264 = 0, c;
+    int info = 0, verbose = 0, x264 = 0, shift_x = 0, shift_y = 0, c;
     while ((c = getopt_long(argc, argv, "o:i:a:b:p:t:vh", longopts, NULL)) != -1) {
         switch (c) {
         case 'o':
@@ -158,6 +174,12 @@ int main(int argc, char **argv)
             break;
         case OPT_INFO:
             info = 1;
+            break;
+        case OPT_SHIFT:
+            if (sscanf(optarg, "%d,%d", &shift_x, &shift_y) != 2) {
+                fprintf(stderr, "hdpvr-capture: --shift takes X,Y\n");
+                return 2;
+            }
             break;
         case OPT_X264:
             x264 = 1;
@@ -255,7 +277,7 @@ int main(int argc, char **argv)
     if (x264 && !g_write_error) {
         char err[256];
         fprintf(stderr, "hdpvr-capture: making the x264 copy...\n");
-        if (dec_x264_copy(outpath, err, (int)sizeof(err)))
+        if (dec_x264_copy(outpath, shift_x, shift_y, err, (int)sizeof(err)))
             fprintf(stderr, "hdpvr-capture: x264 copy failed: %s\n", err);
     }
     return g_write_error ? 1 : 0;

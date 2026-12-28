@@ -73,6 +73,8 @@ static bool icontains(const std::string &hay, const std::string &needle)
 }
 
 /* ---- options ------------------------------------------------------------------------------------ */
+#include "picshift.h"
+
 struct Options {
     std::string out, dir = ".";
     double seconds = 0;           /* 0 = until Ctrl-C */
@@ -384,6 +386,8 @@ public:
 
     /* live state, read by the serve loop */
     std::atomic<bool> preview_on{true}, monitor_on{false};
+    std::atomic<int> shift_x{0}, shift_y{0}; /* picture position, see picshift.h */
+    std::vector<uint8_t> shifted;
     std::atomic<i64> last_video{0}; /* plat::now_100ns() of the last picture */
     std::atomic<int> peak_l{0}, peak_r{0};
     std::atomic<i64> cb_v{0}, cb_a{0}, cb_b{0}, cb_v_short{0}, vbi_valid{0}, vbi_bufs{0};
@@ -522,6 +526,15 @@ void Engine::video(i64 t, const uint8_t *p, long n)
     cb_v++;
     if (!p || (size_t)n < vbytes) { if (cb_v_short++ < 3) logf("  short video sample: %ld of %zu bytes", n, vbytes); return; }
     last_video = plat::now_100ns();
+    const int sx = shift_x, sy = shift_y;
+    if (sx || sy) { /* preview and recording both take the moved picture */
+        shifted.assign(p, p + vbytes);
+        if (pixfmt == "uyvy422")
+            picshift_uyvy(shifted.data(), vw, vh, sx, sy);
+        else
+            picshift_yuyv(shifted.data(), vw, vh, sx, sy);
+        p = shifted.data();
+    }
     if (out && preview_on && (pv_count++ & 1) == 0) {
         if (pv_buf.size() != (size_t)vw * vh * 4) pv_buf.assign((size_t)vw * vh * 4, 0);
         packed422_to_bgrx(p, vw, vh, pixfmt == "uyvy422", pv_buf.data());
@@ -896,6 +909,11 @@ static void serve(Options o, Backend &be)
             else if (k == "audiokbps") e.o.audio_kbps = atoi(v.c_str());
             else if (k == "cc") e.o.no_cc = v == "0";
             else if (k == "preview") e.preview_on = v == "1";
+            else if (k == "shift") {
+                size_t c2 = v.find(' ');
+                e.shift_x = atoi(v.c_str());
+                e.shift_y = c2 == std::string::npos ? 0 : atoi(v.c_str() + c2 + 1);
+            }
             else if (k == "monitor") e.monitor_on = v == "1";
             else if (k == "ffmpeg") ffpath = v;
             else if (k == "start") want_open = true;
