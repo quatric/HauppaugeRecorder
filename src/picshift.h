@@ -26,7 +26,8 @@ static inline int picshift_clamp(int v)
 /* fills n bytes (a multiple of 4) with the 4-byte pattern of black */
 static inline void picshift_black(uint8_t *d, size_t n, const uint8_t black[4])
 {
-    for (size_t i = 0; i + 4 <= n; i += 4)
+    size_t i;
+    for (i = 0; i + 4 <= n; i += 4)
         memcpy(d + i, black, 4);
 }
 
@@ -38,7 +39,8 @@ static inline void picshift(void *img, int w, int h, int bpp, int dx, int dy, co
     if (!dx && !dy) return;
     const size_t stride = (size_t)w * (size_t)bpp;
     const size_t off = (size_t)(dx < 0 ? -dx : dx) * (size_t)bpp;
-    for (int i = 0; i < h; i++) {
+    int i;
+    for (i = 0; i < h; i++) {
         const int y = dy > 0 ? h - 1 - i : i; /* never overwrite a line still to be read */
         uint8_t *d = (uint8_t *)img + (size_t)y * stride;
         const int sy = y - dy;

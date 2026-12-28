@@ -14,7 +14,8 @@ static inline void picshift_add_menu(NSMenu *parent, id target)
     NSString *titles[5] = {@"Center Picture", @"Move Up", @"Move Down", @"Move Left", @"Move Right"};
     static const int order[5] = {PICSHIFT_UP, PICSHIFT_DOWN, PICSHIFT_LEFT, PICSHIFT_RIGHT, PICSHIFT_CENTRE};
     NSMenu *sub = [[NSMenu alloc] initWithTitle:@"Picture Position"];
-    for (int i = 0; i < 5; i++) {
+    int i;
+    for (i = 0; i < 5; i++) {
         const int d = order[i];
         NSMenuItem *it = [sub addItemWithTitle:titles[d]
                                         action:@selector(nudgePicture:)
